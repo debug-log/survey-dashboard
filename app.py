@@ -258,41 +258,35 @@ def main():
                                 exploded = sub_df.explode('__split_val')
                                 exploded['__split_val'] = exploded['__split_val'].str.strip()
                                 
-                                # Crosstab: Index=Group, Col=Option
-                                crosstab = pd.crosstab(exploded[standard_col], exploded['__split_val'])
+                                crosstab = pd.crosstab(exploded[standard_col], exploded['__split_val'], normalize='index')
                             else:
-                                crosstab = pd.crosstab(filtered_df[standard_col], filtered_df[col])
+                                crosstab = pd.crosstab(filtered_df[standard_col], filtered_df[col], normalize='index')
 
                             # Sorting Columns (Target Categories)
-                            # Numeric -> 5..1 (Desc)
-                            # Boolean -> True..False (Desc)
-                            # Categorical -> High Count..Low (Desc) - Global count?
-                            
                             if '숫자' in ctype:
                                 # Sort Columns by Label Descending (5, 4, 3...)
                                 sorted_cols = sorted(crosstab.columns, reverse=True)
                                 crosstab = crosstab[sorted_cols]
                                 
-                                # Show Mean comparison table
-                                mean_df = filtered_df.groupby(standard_col)[col].mean().reset_index()
-                                mean_df.columns = [standard_col, f"Average {col}"]
+                                # Show Mean & Count comparison table
+                                mean_df = filtered_df.groupby(standard_col)[col].agg(['mean', 'count']).reset_index()
+                                mean_df.columns = [standard_col, f"Average {col}", f"Count {col}"]
                                 st.dataframe(mean_df, hide_index=True)
 
                             elif 'Boolean' in ctype:
-                                # Sort Columns Descending (True, False)
+                                # Sort Columns by Label Descending (True, False)
+                                # Convert columns to string to handle boolean index sorting if needed
                                 sorted_cols = sorted(crosstab.columns, reverse=True)
                                 crosstab = crosstab[sorted_cols]
                             
                             else:
-                                # Categorical / Multi: Sort Columns by Total Count Descending
+                                # Categorical / Multi: Sort Columns by Total Count Descending (Global popularity)
+                                # Caution: crosstab is now normalized, so sum(axis=0) gives average proportion, which is still a good proxy for popularity.
                                 col_sums = crosstab.sum(axis=0).sort_values(ascending=False)
                                 crosstab = crosstab[col_sums.index]
 
-                            # Visualize: Stacked Bar Chart
-                            # Standard Var on Y, Target Segments on X (Color)
-                            # Or Standard Var on Y, Count on X, Color by Target?
-                            # Usually: Y=Group, X=Count, Color=Target Segment.
-                            
+                            # Visualize: 100% Stacked Bar Chart
+                            # Since crosstab is normalized (rows sum to 1), simple stacked bar chart works.
                             st.bar_chart(crosstab, horizontal=True, stack=True)
                             
                         except Exception as e:
