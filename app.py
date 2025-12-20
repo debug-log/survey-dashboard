@@ -171,8 +171,8 @@ if uploaded_file is not None:
                                     st.bar_chart(counts, horizontal=True)
                                     
                                 # Rule 6: Open-Ended Text (Table)
-                                # "주관식 (Open-ended)" or just long text
-                                elif '주관식' in ctype and 'Open-ended' in ctype:
+                                # "주관식 (Open-ended)" or "주관식 (Short)"
+                                elif ('주관식' in ctype and 'Open-ended' in ctype) or ('Short' in ctype):
                                     st.dataframe(filtered_df[[col]].dropna(), use_container_width=True)
 
                                 # Rule 3: Categorical (Bar) - Default Fallback
