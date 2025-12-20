@@ -144,3 +144,20 @@ div[class*="stDataFrame"] div[class*="header"] {
     text-transform: uppercase;
     font-size: 0.75rem !important;
 }
+
+/* Table Scroll & No-Wrap */
+div[data-testid="stTable"] {
+    display: block;
+    overflow-x: auto;
+    white-space: nowrap;
+}
+
+[data-testid="stTable"] td,
+[data-testid="stTable"] th {
+    white-space: nowrap !important;
+    min-width: 150px;
+    /* Ensure columns don't crush */
+    max-width: 500px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
