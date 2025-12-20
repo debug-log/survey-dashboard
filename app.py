@@ -286,19 +286,20 @@ def main():
                             
                             # Determine Target Row Order
                             if '숫자' in ctype:
-                                # Likert 1-5 Ascending
+                                # Likert 1-5 Ascending (ensure strings for table alignment)
                                 try:
-                                    t_range = [int(v) for v in crosstab.columns if str(v).isdigit()]
-                                    t_order = [str(v) for v in sorted(t_range)] if t_range else sorted(crosstab.columns)
+                                    t_range = [int(v) for v in crosstab.columns if str(v).lower().replace('.0','') .isdigit()]
+                                    t_order = [str(v) for v in sorted(t_range)] if t_range else [str(x) for x in sorted(crosstab.columns)]
                                 except:
-                                    t_order = sorted(crosstab.columns)
+                                    t_order = [str(x) for x in sorted(crosstab.columns)]
                             elif 'Boolean' in ctype:
-                                t_order = [True, False] if True in crosstab.columns or False in crosstab.columns else sorted(crosstab.columns, reverse=True)
+                                # Use explicit string labels to prevent checkbox rendering and ensure alignment
+                                t_order = ["True", "False"]
                             else:
                                 # Categorical / Multi: Sort by popularity
-                                t_order = crosstab.sum(axis=0).sort_values(ascending=False).index.tolist()
+                                t_order = [str(x) for x in crosstab.sum(axis=0).sort_values(ascending=False).index.tolist()]
 
-                            # --- CROSS-TAB TABLE PREPARATION (Transposed: Groups as Rows) ---
+                           # --- CROSS-TAB TABLE PREPARATION (Transposed: Groups as Rows) ---
                             if '복수' in ctype or 'Multi-Choice' in ctype or 'Comma' in ctype:
                                 ct_counts = pd.crosstab(exploded['__G__'], exploded['__split_val'])
                                 ct_perc = pd.crosstab(exploded['__G__'], exploded['__split_val'], normalize='index')
@@ -306,7 +307,11 @@ def main():
                                 ct_counts = pd.crosstab(s_data, t_data)
                                 ct_perc = pd.crosstab(s_data, t_data, normalize='index')
 
-                            # Align with orders
+                            # ENSURE STRING COLUMNS: Fix for '0 (0.0%)' bug where numeric 1 != string '1'
+                            ct_counts.columns = ct_counts.columns.astype(str)
+                            ct_perc.columns = ct_perc.columns.astype(str)
+
+                            # Align with orders (all strings now)
                             ct_counts = ct_counts.reindex(index=group_order, columns=t_order).fillna(0).astype(int)
                             ct_perc = ct_perc.reindex(index=group_order, columns=t_order).fillna(0)
 
