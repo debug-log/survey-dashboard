@@ -1,6 +1,6 @@
 import streamlit as st
 import pandas as pd
-from utils import load_data, filter_dataframe, normalize_boolean, infer_column_types
+from utils import load_data, filter_dataframe, normalize_boolean, infer_column_types, clean_column_names
 from analytics import track_visitor, get_visitor_stats
 
 # Page Config
@@ -39,6 +39,9 @@ if uploaded_file is not None:
     df = load_data(uploaded_file)
 
     if df is not None:
+        # Clean Column Names (Decode HTML entities)
+        df = clean_column_names(df)
+
         # Show Data Preview
         st.subheader("데이터 미리보기 (상위 50행)")
         st.dataframe(df.head(50), use_container_width=True)

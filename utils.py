@@ -14,6 +14,15 @@ def load_data(file):
         st.error(f"Error loading data: {e}")
         return None
 
+def clean_column_names(df):
+    """
+    Decodes HTML entities in column names.
+    e.g. &nbsp; -> space, &gt; -> >, &lt; -> <
+    """
+    import html
+    df.columns = [html.unescape(col) for col in df.columns]
+    return df
+
 def filter_dataframe(df, force_show=False):
     """
     Adds a UI on top of a dataframe to let viewers filter columns
