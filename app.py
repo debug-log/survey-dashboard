@@ -16,15 +16,19 @@ track_visitor()
 today_count, total_count = get_visitor_stats()
 
 # Title
-st.title("📊 SurveyAnalytics")
+# Title moved to Sidebar
 
 # Custom CSS for "Premium" Card Look and Right Panel
 st.markdown("""
 <style>
-    /* Global Text Color */
+    /* Global Text Color & Font Size */
     .stApp {
         color: #111827;
         background-color: #F9FAFB;
+        font-size: 0.85rem;
+    }
+    html, body, [class*="css"] {
+        font-size: 0.85rem;
     }
 
     /* Styling for Sidebar "Cards" */
@@ -97,16 +101,9 @@ st.markdown("---")
 
 # Sidebar
 with st.sidebar:
+    st.title("📊 SurveyAnalytics")
     st.header("📂 데이터 업로드")
     uploaded_file = st.file_uploader("CSV 파일을 업로드해주세요", type=["csv"])
-    
-    st.markdown("---")
-    
-    # Visitor Stats
-    st.caption("방문자 현황")
-    c1, c2 = st.columns(2)
-    c1.metric("Today", today_count)
-    c2.metric("Total", total_count)
     
     st.markdown("---")
     st.header("변수 리스트")
@@ -184,4 +181,16 @@ if uploaded_file is not None:
 else:
     # Landing State
     st.info("👈 왼쪽 사이드바에서 CSV 파일을 업로드해주세요.")
-    st.image("https://streamlit.io/images/brand/streamlit-logo-secondary-colormark-darktext.png", width=300)
+
+# --- Sidebar Footer: Visitor Stats ---
+with st.sidebar:
+    st.markdown("---")
+    st.markdown(
+        f"""
+        <div style="background-color: #f1f5f9; padding: 10px; border-radius: 6px; text-align: center; font-size: 0.75rem; color: #4b5563; border: 1px solid #e5e7eb;">
+            📊 <b>Visitor Analytics</b><br>
+            <span style="font-size: 0.85rem;">Today: <b style="color: #2563EB;">{today_count}</b> &nbsp;|&nbsp; Total: <b>{total_count}</b></span>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
