@@ -56,18 +56,32 @@ def main():
     
     variable_list_html = "<div class='variable-list'>"
     for col, ctype in col_types.items():
-        # Badge Color Logic
-        badge_class = "badge-default"
-        if "Boolean" in ctype: badge_class = "badge-bool"
-        elif "숫자" in ctype: badge_class = "badge-num"
-        elif "날짜" in ctype: badge_class = "badge-date"
-        elif "ID" in ctype: badge_class = "badge-id"
-        elif "복수" in ctype: badge_class = "badge-multi"
+        if "ID" in ctype:
+            badge_class = "badge-id"
+            short_label = "ID"
+        elif "날짜" in ctype:
+            badge_class = "badge-date"
+            short_label = "DATE"
+        elif "Boolean" in ctype:
+            badge_class = "badge-bool"
+            short_label = "BOOL"
+        elif "숫자" in ctype:
+            badge_class = "badge-num"
+            short_label = "NUM"
+        elif "복수" in ctype:
+            badge_class = "badge-multi"
+            short_label = "MULTI"
+        elif "주관식" in ctype:
+            badge_class = "badge-text"
+            short_label = "TEXT"
+        else:
+            badge_class = "badge-cat"
+            short_label = "CAT"
         
         variable_list_html += f"""
 <div class='variable-item'>
     <span class='variable-name'>{col}</span>
-    <span class='variable-badge {badge_class}'>{ctype}</span>
+    <span class='variable-badge {badge_class}'>{short_label}</span>
 </div>
 """
     variable_list_html += "</div>"
