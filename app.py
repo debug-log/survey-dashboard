@@ -37,15 +37,12 @@ with st.sidebar:
 # Main Logic
 if uploaded_file is not None:
     df = load_data(uploaded_file)
-else:
-    # Try loading default demo file
-    try:
-        df = pd.read_csv("tripholic5_final.csv")
-        st.toast("기본 예시 데이터(tripholic5_final.csv)를 로드했습니다.", icon="📂")
-    except:
-        df = None
 
-if df is not None:
+    if df is not None:
+        # Show Data Preview
+        st.subheader("데이터 미리보기 (상위 50행)")
+        st.dataframe(df.head(50), use_container_width=True)
+        st.markdown("---")
         # Normalize Booleans
         df = normalize_boolean(df)
         
