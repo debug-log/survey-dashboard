@@ -42,10 +42,6 @@ if uploaded_file is not None:
         # Clean Column Names (Decode HTML entities)
         df = clean_column_names(df)
 
-        # Show Data Preview
-        st.subheader("데이터 미리보기 (상위 50행)")
-        st.dataframe(df.head(50), use_container_width=True)
-        st.markdown("---")
         # Normalize Booleans
         df = normalize_boolean(df)
         
@@ -55,33 +51,7 @@ if uploaded_file is not None:
         # Initialize session state for filter visibility
         if 'show_filters' not in st.session_state:
             st.session_state['show_filters'] = True
-
-        # Toggle Button (placed at the top right of the main area or top of app)
-        # Using columns to place it nicely
-        t_col1, t_col2 = st.columns([8, 1])
-        with t_col2:
-            if st.button("필터 " + ("접기" if st.session_state['show_filters'] else "펼치기")):
-                st.session_state['show_filters'] = not st.session_state['show_filters']
-                st.rerun()
-
-        # Dynamic Layout
-        if st.session_state['show_filters']:
-            main_col, filter_col = st.columns([3, 1])
-        else:
-            main_col = st.columns([1])[0]
-            filter_col = None
-
-        # --- Right Panel: Filters ---
-        if st.session_state['show_filters'] and filter_col:
-            with filter_col:
-                st.subheader("응답 필터")
-                # Use the modified filter_dataframe with force_show=True
-                filtered_df = filter_dataframe(df, force_show=True)
-        else:
-            filtered_df = df
-            if not st.session_state['show_filters']:
-                st.toast("필터 패널이 숨겨져 있습니다. 전체 데이터를 표시합니다.", icon="ℹ️")
-
+            
         # --- Sidebar: Variable Cards ---
         with st.sidebar:
             st.markdown('<div style="margin-top: 10px; border: 1px solid #e5e7eb; border-radius: 6px; overflow: hidden;">', unsafe_allow_html=True)
@@ -122,8 +92,21 @@ if uploaded_file is not None:
                 
             st.markdown('</div>', unsafe_allow_html=True)
 
-        # --- Main Panel: Analysis ---
-        with main_col:
+        # --- Tabs ---
+        tab_preview, tab_report = st.tabs(["데이터 미리보기", "보고서"])
+
+        # TAB 1: Data Preview
+        with tab_preview:
+            st.subheader("데이터 미리보기 (상위 50행)")
+            st.table(df.head(50))
+        
+        # TAB 2: Report
+        with tab_report:
+            # Filters Area
+            with st.expander("응답 필터", expanded=True):
+                 filtered_df = filter_dataframe(df, force_show=True)
+            
+            st.markdown("---")
             st.subheader("교차 분석 및 시각화")
 
             # Selection Area (Standard Variable only)
@@ -135,7 +118,6 @@ if uploaded_file is not None:
             )
 
             if standard_col:
-                st.markdown("---")
                 st.warning(f"⚠️ **{standard_col}** 변수를 기준으로 모든 컬럼과의 교차표를 생성합니다. 데이터 양에 따라 시간이 소요될 수 있습니다.")
                 
                 # Loop through ALL other columns
