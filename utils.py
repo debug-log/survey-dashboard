@@ -94,9 +94,11 @@ def normalize_boolean(df):
         if df[col].dtype == 'object':
             # Check if majority of values look like booleans
             unique_vals = [str(v).upper().strip() for v in df[col].dropna().unique()]
-            if set(unique_vals).issubset({'TRUE', 'FALSE', 'T', 'F', 'YES', 'NO', '1', '0'}):
+            if len(unique_vals) > 0 and set(unique_vals).issubset({'TRUE', 'FALSE', 'T', 'F', 'YES', 'NO', '1', '0'}):
                  # Map to True/False
                  df[col] = df[col].astype(str).str.upper().map({'TRUE': True, 'FALSE': False, 'T': True, 'F': False, 'YES': True, 'NO': False})
+                 # Convert to nullable boolean
+                 df[col] = df[col].astype('boolean')
     return df
 
 def infer_column_types(df):
@@ -138,9 +140,17 @@ def infer_column_types(df):
                  pass
         
         # 2. Boolean Check
+        # Strict Dtype Check
         if pd.api.types.is_bool_dtype(df[col]):
             types[col] = 'Boolean'
             continue
+            
+        # Soft Content Check (if Object type but has boolean values)
+        if pd.api.types.is_object_dtype(df[col]) or pd.api.types.is_string_dtype(df[col]):
+            unique_vals = [str(v).upper().strip() for v in valid_rows.unique()]
+            if len(unique_vals) > 0 and set(unique_vals).issubset({'TRUE', 'FALSE', 'T', 'F', 'YES', 'NO', '1', '0'}):
+                types[col] = 'Boolean'
+                continue
             
         # String Logic
         if pd.api.types.is_object_dtype(df[col]):
