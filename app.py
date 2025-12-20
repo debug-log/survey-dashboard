@@ -1,6 +1,6 @@
 import streamlit as st
 import pandas as pd
-from utils import load_data, filter_dataframe, normalize_boolean, infer_column_types, clean_column_names
+from utils import load_data, filter_dataframe, normalize_boolean, infer_column_types, clean_column_names, get_multi_choice_exploded_counts
 from analytics import track_visitor, get_visitor_stats
 
 # Page Config
@@ -139,19 +139,47 @@ if uploaded_file is not None:
                     st.info("📌 기준 변수를 선택하지 않으면, 전체 문항에 대한 기본 빈도 분석을 표시합니다.")
                     
                     for col in filtered_df.columns:
-                        # Skip ID-like columns for visualization noise reduction
-                        if col_types.get(col) == '고유 ID':
+                        ctype = col_types.get(col, "Unknown")
+                        
+                        # Rule 1: Skip ID, Date
+                        if 'ID' in ctype or '날짜' in ctype:
                             continue
                             
                         with st.expander(f"📊 {col}", expanded=True):
                             try:
-                                # Determine Chart Type
-                                if pd.api.types.is_numeric_dtype(filtered_df[col]):
-                                    st.bar_chart(filtered_df[col])
+                                # Rule 2: Numeric (Bar + Mean)
+                                if '숫자' in ctype:
+                                    mean_val = filtered_df[col].mean()
+                                    st.markdown(f"**Average**: `{mean_val:.2f}`")
+                                    st.bar_chart(filtered_df[col].value_counts().sort_index())
+                                    
+                                # Rule 4: Multi-Choice Comma (Split + Bar)
+                                elif '복수' in ctype or 'Comma' in ctype:
+                                    counts = get_multi_choice_exploded_counts(filtered_df[col])
+                                    st.bar_chart(counts)
+                                    
+                                # Rule 5: Boolean (Horizontal Bar)
+                                elif 'Boolean' in ctype:
+                                    counts = filtered_df[col].value_counts()
+                                    # st.bar_chart defaults to vertical, but we can try to assume it's fine 
+                                    # or use Altair if strict horizontal needed. 
+                                    # Streamlit's st.bar_chart is vertical. 
+                                    # For simple True/False, vertical is okay, but user asked for horizontal.
+                                    # Let's use st.dataframe then? No, "Horizontal Bar".
+                                    # Actually st.bar_chart(..., horizontal=True) exists in newer Streamlit!
+                                    # Let's try horizontal=True parameter (added in v1.29+).
+                                    st.bar_chart(counts, horizontal=True)
+                                    
+                                # Rule 6: Open-Ended Text (Table)
+                                # "주관식 (Open-ended)" or just long text
+                                elif '주관식' in ctype and 'Open-ended' in ctype:
+                                    st.dataframe(filtered_df[[col]].dropna(), use_container_width=True)
+
+                                # Rule 3: Categorical (Bar) - Default Fallback
                                 else:
-                                    # Categorical / String / Boolean: Show Count
                                     counts = filtered_df[col].value_counts()
                                     st.bar_chart(counts)
+                                    
                             except Exception as e:
                                 st.warning(f"Could not visualize {col}: {e}")
 

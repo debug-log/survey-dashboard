@@ -23,6 +23,12 @@ def clean_column_names(df):
     df.columns = [html.unescape(col) for col in df.columns]
     return df
 
+def get_multi_choice_exploded_counts(series):
+    """
+    Splits comma-separated values and returns value counts of individual tokens.
+    """
+    return series.dropna().astype(str).str.split(',').explode().str.strip().value_counts()
+
 def filter_dataframe(df, force_show=False):
     """
     Adds a UI on top of a dataframe to let viewers filter columns
