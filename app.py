@@ -270,8 +270,8 @@ def main():
                                 
                                 # Show Mean & Count comparison table
                                 mean_df = filtered_df.groupby(standard_col)[col].agg(['mean', 'count']).reset_index()
-                                mean_df.columns = [standard_col, f"Average {col}", f"Count {col}"]
-                                st.dataframe(mean_df, hide_index=True)
+                                mean_df.columns = [standard_col, f"Average", f"Count"]
+                                st.dataframe(mean_df.style.format({"Average": "{:.2f}"}), hide_index=True)
 
                             elif 'Boolean' in ctype:
                                 # Sort Columns by Label Descending (True, False)
