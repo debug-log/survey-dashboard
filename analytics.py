@@ -87,6 +87,13 @@ def get_visitor_stats():
     c.execute('SELECT COUNT(*) FROM page_visits')
     total_count = c.fetchone()[0]
     
-    conn.close()
-    
-    return today_count, total_count
+    return {'today': today_count, 'total': total_count}
+
+    except Exception as e:
+        # st.error(f"Error reading stats: {e}")
+        return {'today': 0, 'total': 0}
+    finally:
+        try:
+            conn.close()
+        except:
+            pass
