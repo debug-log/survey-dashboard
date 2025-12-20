@@ -298,40 +298,34 @@ def main():
                                 # Categorical / Multi: Sort by popularity
                                 t_order = crosstab.sum(axis=0).sort_values(ascending=False).index.tolist()
 
-                            # Prepare counts and percents for the table
+                            # --- CROSS-TAB TABLE PREPARATION (Transposed: Groups as Rows) ---
                             if '복수' in ctype or 'Multi-Choice' in ctype or 'Comma' in ctype:
-                                ct_counts = pd.crosstab(exploded['__split_val'], exploded['__G__'])
-                                ct_perc = pd.crosstab(exploded['__split_val'], exploded['__G__'], normalize='columns')
+                                ct_counts = pd.crosstab(exploded['__G__'], exploded['__split_val'])
+                                ct_perc = pd.crosstab(exploded['__G__'], exploded['__split_val'], normalize='index')
                             else:
-                                ct_counts = pd.crosstab(t_data, s_data)
-                                ct_perc = pd.crosstab(t_data, s_data, normalize='columns')
+                                ct_counts = pd.crosstab(s_data, t_data)
+                                ct_perc = pd.crosstab(s_data, t_data, normalize='index')
 
-                            # Align & Format
-                            ct_counts = ct_counts.reindex(index=t_order, columns=group_order).fillna(0).astype(int)
-                            ct_perc = ct_perc.reindex(index=t_order, columns=group_order).fillna(0)
+                            # Align with orders
+                            ct_counts = ct_counts.reindex(index=group_order, columns=t_order).fillna(0).astype(int)
+                            ct_perc = ct_perc.reindex(index=group_order, columns=t_order).fillna(0)
 
-                            # Create Cell Strings
-                            def format_cell(c, p):
-                                return f"{c:,} ({p*100:.1f}%)"
-
-                            # Use numpy-style vectorization if possible, or simple loop for small tables
-                            display_table = ct_counts.copy().astype(str)
-                            for r in ct_counts.index:
-                                for c in ct_counts.columns:
+                            # Format Cells
+                            display_table = pd.DataFrame(index=group_order, columns=t_order)
+                            for r in group_order:
+                                for c in t_order:
                                     val_c = ct_counts.loc[r, c]
                                     val_p = ct_perc.loc[r, c]
-                                    display_table.loc[r, c] = format_cell(val_c, val_p)
+                                    display_table.loc[r, c] = f"{val_c:,} ({val_p*100:.1f}%)"
 
-                            # For Numeric: Add Average Row
+                            # For Numeric: Add Average Column
                             if '숫자' in ctype:
                                 means = working_df.groupby(standard_col)[col].mean()
-                                mean_row = means.reindex(group_order).map(lambda x: f"{x:.2f}" if pd.notnull(x) else "-")
-                                display_table.loc['Average'] = mean_row
+                                display_table['Average'] = means.reindex(group_order).map(lambda x: f"{x:.2f}" if pd.notnull(x) else "-")
 
-                            # UI Refinement: Cast index to string to prevent Boolean-Checkbox rendering
+                            # UI Refinement
                             display_table.index = display_table.index.astype(str)
-                            # Reset index to allow width control via column_config
-                            display_table = display_table.reset_index().rename(columns={display_table.index.name if display_table.index.name else 'index': 'Category'})
+                            display_table = display_table.reset_index().rename(columns={'index': 'Group'})
 
                             # Display Table
                             st.write(f"**Summary Table**: {col}")
@@ -339,7 +333,7 @@ def main():
                                 display_table, 
                                 use_container_width=True, 
                                 hide_index=True,
-                                column_config={"Category": st.column_config.TextColumn("Category", width="small")}
+                                column_config={"Group": st.column_config.TextColumn("Group", width="medium")}
                             )
 
                             # Sorting for Chart Columns (Target Categories) remains as before
