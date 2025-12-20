@@ -329,11 +329,19 @@ def main():
 
                             # Display Table
                             st.write(f"**Summary Table**: {col}")
+                            
+                            # Build column config to ensure equal widths for category columns
+                            col_config = {"Group": st.column_config.TextColumn("Group", width="medium")}
+                            for c in t_order:
+                                col_config[str(c)] = st.column_config.TextColumn(str(c), width="small")
+                            if '숫자' in ctype:
+                                col_config['Average'] = st.column_config.TextColumn("Average", width="small")
+
                             st.dataframe(
                                 display_table, 
                                 use_container_width=True, 
                                 hide_index=True,
-                                column_config={"Group": st.column_config.TextColumn("Group", width="medium")}
+                                column_config=col_config
                             )
 
                             # Sorting for Chart Columns (Target Categories) remains as before
