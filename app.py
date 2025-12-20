@@ -78,9 +78,14 @@ def main():
             badge_class = "badge-cat"
             short_label = "CAT"
         
+        # Truncate Long Names
+        display_name = col
+        if len(col) > 50:
+            display_name = col[:50] + "..."
+            
         variable_list_html += f"""
 <div class='variable-item'>
-    <span class='variable-name'>{col}</span>
+    <span class='variable-name'>{display_name}</span>
     <span class='variable-badge {badge_class}'>{short_label}</span>
 </div>
 """
