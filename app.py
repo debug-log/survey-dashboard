@@ -1,6 +1,6 @@
 import streamlit as st
 import pandas as pd
-from utils import load_data, filter_dataframe
+from utils import load_data, filter_dataframe, normalize_boolean, infer_column_types
 from analytics import track_visitor, get_visitor_stats
 
 # Page Config
@@ -114,6 +114,12 @@ if uploaded_file is not None:
     df = load_data(uploaded_file)
 
     if df is not None:
+        # Normalize Booleans
+        df = normalize_boolean(df)
+        
+        # Infer Types
+        col_types = infer_column_types(df)
+
         # Initialize session state for filter visibility
         if 'show_filters' not in st.session_state:
             st.session_state['show_filters'] = True
@@ -147,8 +153,9 @@ if uploaded_file is not None:
         # --- Sidebar: Variable Cards ---
         with st.sidebar:
             for col_name in df.columns:
+                c_type = col_types.get(col_name, "Unknown")
                 with st.container():
-                    st.info(f"**{col_name}**\n\nType: {df[col_name].dtype}")
+                    st.info(f"**{col_name}**\n\nType: `{c_type}`")
 
         # --- Main Panel: Analysis ---
         with main_col:

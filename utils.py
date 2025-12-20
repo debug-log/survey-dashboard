@@ -85,3 +85,84 @@ def filter_dataframe(df, force_show=False):
     return df
 
 
+
+def normalize_boolean(df):
+    """
+    Convert string 'TRUE'/'FALSE' to boolean objects.
+    """
+    for col in df.columns:
+        if df[col].dtype == 'object':
+            # Check if majority of values look like booleans
+            unique_vals = [str(v).upper().strip() for v in df[col].dropna().unique()]
+            if set(unique_vals).issubset({'TRUE', 'FALSE', 'T', 'F', 'YES', 'NO', '1', '0'}):
+                 # Map to True/False
+                 df[col] = df[col].astype(str).str.upper().map({'TRUE': True, 'FALSE': False, 'T': True, 'F': False, 'YES': True, 'NO': False})
+    return df
+
+def infer_column_types(df):
+    """
+    Infers semantic types for each column.
+    Returns a dictionary: {col_name: type_string}
+    Types: 'id', 'date', 'boolean', 'multi_choice', 'numeric', 'open_ended', 'categorical', 'categorical_other'
+    """
+    types = {}
+    
+    for col in df.columns:
+        # 1. ID Check (Name contains ID and unique)
+        if ('id' in col.lower() or '아이디' in col) and df[col].nunique() == len(df):
+            types[col] = '고유 ID'
+            continue
+            
+        # 2. Date Check
+        if pd.api.types.is_datetime64_any_dtype(df[col]):
+            types[col] = '날짜형'
+            continue
+        # Try to parse string dates if suspicious
+        if 'time' in col.lower() or 'date' in col.lower() or '일시' in col:
+             try:
+                 pd.to_datetime(df[col].dropna().iloc[:10], errors='raise')
+                 types[col] = '날짜형'
+                 continue
+             except:
+                 pass
+        
+        # 3. Boolean Check
+        if pd.api.types.is_bool_dtype(df[col]):
+            types[col] = 'Boolean'
+            continue
+        
+        # 4. Numeric Check
+        if pd.api.types.is_numeric_dtype(df[col]):
+            types[col] = '숫자형'
+            continue
+
+        # String Logic
+        if pd.api.types.is_object_dtype(df[col]):
+            valid_rows = df[col].dropna()
+            
+            # 5. Multi-Choice (Comma Separated)
+            # Heuristic: Contains comma, average length is not too long (to strict out comments)
+            if valid_rows.str.contains(',').any():
+                comma_ratio = valid_rows.str.contains(',').sum() / len(valid_rows)
+                avg_len = valid_rows.str.len().mean()
+                if comma_ratio > 0.1 and avg_len < 100: # Not a long text
+                    types[col] = '복수응답 (Comma)'
+                    continue
+
+            # 6. Open-Ended (Subjective)
+            # Heuristic: High cardinality + Long average length
+            avg_len = valid_rows.str.len().mean()
+            if avg_len > 25: # Arbitrary threshold for "Long Text"
+                types[col] = '주관식 (Open-ended)'
+                continue
+                
+            # 7. Categorical (+ Other)
+            # If low cardinality relative to row count
+            if df[col].nunique() < len(df) * 0.5:
+                # Check for "Other" / "기타" patterns? (Advanced)
+                types[col] = '범주형'
+            else:
+                # Fallback
+                types[col] = '주관식 (Short)'
+    
+    return types
