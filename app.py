@@ -169,19 +169,14 @@ if uploaded_file is not None:
                                 # Rule 4: Multi-Choice Comma (Split + Bar)
                                 elif '복수' in ctype or 'Comma' in ctype:
                                     counts = get_multi_choice_exploded_counts(filtered_df[col])
-                                    st.bar_chart(counts, horizontal=True)
+                                    chart_df = pd.DataFrame({'val': counts.index, 'count': counts.values})
+                                    st.bar_chart(chart_df.set_index('val'), horizontal=True)
                                     
                                 # Rule 5: Boolean (Horizontal Bar)
                                 elif 'Boolean' in ctype:
                                     counts = filtered_df[col].value_counts()
-                                    # st.bar_chart defaults to vertical, but we can try to assume it's fine 
-                                    # or use Altair if strict horizontal needed. 
-                                    # Streamlit's st.bar_chart is vertical. 
-                                    # For simple True/False, vertical is okay, but user asked for horizontal.
-                                    # Let's use st.dataframe then? No, "Horizontal Bar".
-                                    # Actually st.bar_chart(..., horizontal=True) exists in newer Streamlit!
-                                    # Let's try horizontal=True parameter (added in v1.29+).
-                                    st.bar_chart(counts, horizontal=True)
+                                    chart_df = pd.DataFrame({'val': counts.index.astype(str), 'count': counts.values})
+                                    st.bar_chart(chart_df.set_index('val'), horizontal=True)
                                     
                                 # Rule 6: Open-Ended Text (Table)
                                 # "주관식 (Open-ended)" or "주관식 (Short)"
@@ -191,7 +186,8 @@ if uploaded_file is not None:
                                 # Rule 3: Categorical (Bar) - Default Fallback
                                 else:
                                     counts = filtered_df[col].value_counts()
-                                    st.bar_chart(counts, horizontal=True)
+                                    chart_df = pd.DataFrame({'val': counts.index, 'count': counts.values})
+                                    st.bar_chart(chart_df.set_index('val'), horizontal=True)
                                     
                             except Exception as e:
                                 st.warning(f"Could not visualize {col}: {e}")
