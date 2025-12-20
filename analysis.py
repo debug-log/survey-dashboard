@@ -82,32 +82,35 @@ def run_bivariate_analysis(standard_col, col, ctype, filtered_df):
         st.dataframe(display_table, use_container_width=True, hide_index=True, column_config=col_config)
 
         # 5. Visualize (100% Stacked Bar)
-        vis_df = crosstab.reindex(index=group_order, columns=t_order if '숫자' not in ctype and 'Boolean' not in ctype else sorted(crosstab.columns)).reset_index()
+        # Always use t_order for consistency between table and chart columns
+        vis_df = crosstab.reindex(index=group_order, columns=t_order).reset_index()
+        
         safe_group_col = "__GroupLabel__"
         vis_df.rename(columns={vis_df.columns[0]: safe_group_col}, inplace=True)
         melted = vis_df.melt(id_vars=safe_group_col, var_name='Response', value_name='Proportion')
 
+        # Convert Response to string for reliable color scale mapping
+        melted['Response'] = melted['Response'].astype(str)
+
         if '숫자' in ctype:
+            # High Visibility Gradient for Numeric (Red-Blue scale is usually best for visibility)
             domain = ['1', '2', '3', '4', '5']
-            color_range = ['#EF4444', '#FCA5A5', '#E5E7EB', '#93C5FD', '#2563EB']
-            color_scale = alt.Scale(domain=domain, range=color_range)
-            color_encoding = alt.Color('Response', legend=None, scale=color_scale)
+            color_range = ['#D0021B', '#F5A623', '#F8E71C', '#7ED321', '#4A90E2'] # High contrast vivid colors
+            color_encoding = alt.Color('Response', scale=alt.Scale(domain=domain, range=color_range), sort=domain)
         elif 'Boolean' in ctype:
-            # Fixed colors for Boolean: Blue for True, Gray/Slate for False
-            color_scale = alt.Scale(domain=['True', 'False'], range=['#2563EB', '#94A3B8'])
-            color_encoding = alt.Color('Response', legend=None, scale=color_scale)
+            # High Visibility for Boolean: Vivid Blue vs Bright Gray/Slate
+            domain = ['True', 'False']
+            color_range = ['#1D4ED8', '#64748B'] # Vivid Blue, Slate Gray
+            color_encoding = alt.Color('Response', scale=alt.Scale(domain=domain, range=color_range), sort=domain)
         else:
-            # Premium Categorical Palette (20 Colors)
-            # Starts with Brand Colors (Primary, Secondary, Accent)
-            premium_palette = [
-                '#2563EB', '#4F46E5', '#06B6D4', # Brand: Blue, Violet, Cyan
-                '#F59E0B', '#10B981', '#EC4899', # Amber, Emerald, Pink
-                '#6366F1', '#8B5CF6', '#F43F5E', # indigo, purple, rose
-                '#14B8A6', '#F97316', '#84CC16', # Teal, Orange, Lime
-                '#3B82F6', '#0EA5E9', '#D946EF', # blue-500, sky-500, fuchsia
-                '#64748B', '#94A3B8', '#CBD5E1'  # Slate shades for balance
+            # High-Visibility Qualitative Palette (Vivid)
+            vivid_palette = [
+                '#E6194B', '#3CB44B', '#FFE119', '#4363D8', '#F58231', 
+                '#911EB4', '#42D4F4', '#F032E6', '#BFEF45', '#FABEBE', 
+                '#469990', '#E6BEFF', '#9A6324', '#FFFAC8', '#800000', 
+                '#AAFFC3', '#808000', '#FFD8B1', '#000075', '#A9A9A9'
             ]
-            color_encoding = alt.Color('Response', legend=None, scale=alt.Scale(range=premium_palette))
+            color_encoding = alt.Color('Response', scale=alt.Scale(range=vivid_palette))
         
         chart = alt.Chart(melted).mark_bar().encode(
             x=alt.X('Proportion', stack='normalize', axis=alt.Axis(format='%', title='Percentage')),

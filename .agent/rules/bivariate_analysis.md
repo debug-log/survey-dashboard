@@ -26,10 +26,10 @@ Comprehensive rules for generating bivariate analysis reports in SurveyAnalytics
 - **100% Normalized Stacked Bar**: All charts must be normalized to 100% width via Altair for direct proportion comparison.
 - **Safe Labels**: Use internal safe names (e.g., `__GroupLabel__`) for axis encoding to avoid Altair issues with special characters in user question text.
 - **Sorting**: Match the table's row order (Group Popularity Descending).
-- **Colors**:
-    - **Numeric (1-5)**: Diverging Red-Blue scale (`#EF4444` for 1 -> `#2563EB` for 5).
-    - **Boolean**: Fixed colors (`#2563EB` for True, `#94A3B8` for False).
-    - **Categorical**: Premium 20-color palette starting with Brand colors (#2563EB, #4F46E5, #06B6D4) followed by high-contrast qualitative colors (Amber, Emerald, Pink, etc.).
-    - **Branding**: Legend hidden for cleaner horizontal flow.
+- **Colors & Legends**:
+    - **High Visibility**: Use vivid, high-contrast qualitative palettes (e.g., Vivid palette) for categorical data, prioritizing distinguishability over brand aesthetics.
+    - **Numeric (1-5)**: High-contrast Vivid scale (e.g., Red-Yellow-Green-Blue).
+    - **Boolean**: Fixed high-contrast labels (Vivid Blue for True, Slate Gray for False).
+    - **Legends**: Always display legends for stacked bar charts to ensure clarity.
 - **Formatting**:
     - Tooltips must show Category, Percentage (1-decimal), and count.
