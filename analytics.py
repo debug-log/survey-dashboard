@@ -74,23 +74,21 @@ def get_visitor_stats():
     """
     today = datetime.date.today().isoformat()
     
-    conn = sqlite3.connect(DB_FILE)
-    c = conn.cursor()
-    
-    # Today's Unique Count
-    c.execute('SELECT COUNT(*) FROM page_visits WHERE visit_date = ?', (today,))
-    today_count = c.fetchone()[0]
-    
-    # Total Unique Count (This definition varies. Total hits vs Total Unique IDs vs Total Daily Uniques?)
-    # Usually 'Total Visitors' is Sum of Daily Uniques or Total Unique IDs across all time.
-    # Let's assume Sum of records (Total Visits) since we key by Date+ID.
-    c.execute('SELECT COUNT(*) FROM page_visits')
-    total_count = c.fetchone()[0]
-    
-    return {'today': today_count, 'total': total_count}
+    try:
+        conn = sqlite3.connect(DB_FILE)
+        c = conn.cursor()
+        
+        # Today's Unique Count
+        c.execute('SELECT COUNT(*) FROM page_visits WHERE visit_date = ?', (today,))
+        today_count = c.fetchone()[0]
+        
+        # Total Unique Count
+        c.execute('SELECT COUNT(*) FROM page_visits')
+        total_count = c.fetchone()[0]
+        
+        return {'today': today_count, 'total': total_count}
 
     except Exception as e:
-        # st.error(f"Error reading stats: {e}")
         return {'today': 0, 'total': 0}
     finally:
         try:
