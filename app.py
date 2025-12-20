@@ -98,7 +98,16 @@ if uploaded_file is not None:
         # TAB 1: Data Preview
         with tab_preview:
             st.subheader("데이터 미리보기 (상위 50행)")
-            st.dataframe(df.head(50), use_container_width=True)
+            
+            # Apply Styling using Pandas Styler
+            styled_df = df.head(50).style.set_properties(**{
+                'text-align': 'left',
+                'white-space': 'nowrap'
+            }).set_table_styles([
+                dict(selector='th', props=[('background-color', '#F3F4F6'), ('color', '#111827'), ('font-weight', 'bold'), ('text-align', 'center')])
+            ])
+            
+            st.dataframe(styled_df, use_container_width=True)
         
         # TAB 2: Report
         with tab_report:
