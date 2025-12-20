@@ -129,15 +129,29 @@ def infer_column_types(df):
         n_unique = valid_rows.nunique()
         n_total = len(valid_rows) if len(valid_rows) > 0 else 0
         
-        # 0. Numeric Check First (Strict)
+        # 0. Boolean Check (Highest Priority)
+        # Strict Dtype Check
+        if pd.api.types.is_bool_dtype(df[col]):
+            types[col] = 'Boolean'
+            continue
+            
+        # 1. Numeric Check
         if pd.api.types.is_numeric_dtype(df[col]):
+            # Check if it's actually 0/1 boolean
+            if n_unique <= 2:
+                unique_vals = set(valid_rows.unique())
+                if unique_vals.issubset({0, 1}) or unique_vals.issubset({0.0, 1.0}):
+                     types[col] = 'Boolean'
+                     continue
+            
+            # If it's numeric but name suggests ID and is unique...
             if ('id' in col.lower() or '아이디' in col) and n_unique == len(df):
                  types[col] = '고유 ID'
             else:
                  types[col] = '숫자형'
             continue
             
-        # 1. Date Check
+        # 2. Date Check
         if pd.api.types.is_datetime64_any_dtype(df[col]):
             types[col] = '날짜형'
             continue
@@ -145,18 +159,14 @@ def infer_column_types(df):
         date_keywords = ['at', 'date', 'time', '일시', '날짜']
         if any(k in col.lower() for k in date_keywords):
              try:
+                 # Try strict parsing
                  pd.to_datetime(valid_rows.iloc[:50], errors='raise')
                  types[col] = '날짜형'
                  continue
              except:
                  pass
-        
-        # 2. Boolean Check (Strict)
-        if pd.api.types.is_bool_dtype(df[col]):
-            types[col] = 'Boolean'
-            continue
 
-        # Soft Content Check (Relaxed)
+        # Soft Content Check (Relaxed) for Objects that look like Booleans
         if pd.api.types.is_object_dtype(df[col]) or pd.api.types.is_string_dtype(df[col]):
             valid_vals = valid_rows.astype(str).str.upper().str.strip()
             total_valid = len(valid_vals)
