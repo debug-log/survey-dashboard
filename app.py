@@ -280,37 +280,68 @@ def main():
                             # Global Sort Order: Sort Groups by Total Count Descending (Popularity)
                             group_order = s_data.dropna().value_counts().index.tolist()
 
-                            # Sorting Columns (Target Categories)
-                            if '숫자' in ctype:
-                                # Sort Columns by Label Ascending (1, 2, 3...) for Red->Blue/Left->Right flow
-                                sorted_cols = sorted(crosstab.columns)
-                                crosstab = crosstab[sorted_cols]
-                                
-                                # --- NUMERIC TABLE WITH INTERNAL ALIASES (Collision Proof) ---
-                                mean_df = working_df.groupby(standard_col)[col].agg(['mean', 'count']).reset_index()
-                                # Force unique internal names to prevent collisions with user columns like "Average"
-                                mean_df.columns = ['__GRP_KEY__', '__AVG_VAL__', '__CNT_VAL__']
-                                
-                                # Sort logic using internal safe name
-                                mean_df['__sort_idx__'] = pd.Categorical(mean_df['__GRP_KEY__'], categories=group_order, ordered=True)
-                                sorted_mean_df = mean_df.sort_values('__sort_idx__').drop('__sort_idx__', axis=1)
-                                
-                                # Display with final labels
-                                display_df = sorted_mean_df.copy()
-                                display_df.columns = [standard_col, "Average", "Count"]
-                                st.dataframe(display_df.style.format({"Average": "{:.2f}"}), hide_index=True)
-
-                            elif 'Boolean' in ctype:
-                                # Sort Columns by Label Descending (True, False)
-                                # Convert columns to string to handle boolean index sorting if needed
-                                sorted_cols = sorted(crosstab.columns, reverse=True)
-                                crosstab = crosstab[sorted_cols]
+                            # --- CROSS-TAB TABLE PREPARATION ---
+                            # Columns: Group Variable (standard_col), Rows: Target Variable (col)
+                            # Cell Value: "Count (Percentage%)"
                             
+                            # Determine Target Row Order
+                            if '숫자' in ctype:
+                                # Likert 1-5 Ascending
+                                try:
+                                    t_range = [int(v) for v in crosstab.columns if str(v).isdigit()]
+                                    t_order = [str(v) for v in sorted(t_range)] if t_range else sorted(crosstab.columns)
+                                except:
+                                    t_order = sorted(crosstab.columns)
+                            elif 'Boolean' in ctype:
+                                t_order = [True, False] if True in crosstab.columns or False in crosstab.columns else sorted(crosstab.columns, reverse=True)
                             else:
-                                # Categorical / Multi: Sort Columns by Total Count Descending (Global popularity)
-                                # Caution: crosstab is now normalized, so sum(axis=0) gives average proportion, which is still a good proxy for popularity.
+                                # Categorical / Multi: Sort by popularity
+                                t_order = crosstab.sum(axis=0).sort_values(ascending=False).index.tolist()
+
+                            # Prepare counts and percents for the table
+                            if '복수' in ctype or 'Multi-Choice' in ctype or 'Comma' in ctype:
+                                ct_counts = pd.crosstab(exploded['__split_val'], exploded['__G__'])
+                                ct_perc = pd.crosstab(exploded['__split_val'], exploded['__G__'], normalize='columns')
+                            else:
+                                ct_counts = pd.crosstab(t_data, s_data)
+                                ct_perc = pd.crosstab(t_data, s_data, normalize='columns')
+
+                            # Align & Format
+                            ct_counts = ct_counts.reindex(index=t_order, columns=group_order).fillna(0).astype(int)
+                            ct_perc = ct_perc.reindex(index=t_order, columns=group_order).fillna(0)
+
+                            # Create Cell Strings
+                            def format_cell(c, p):
+                                return f"{c:,} ({p*100:.1f}%)"
+
+                            # Use numpy-style vectorization if possible, or simple loop for small tables
+                            display_table = ct_counts.copy().astype(str)
+                            for r in ct_counts.index:
+                                for c in ct_counts.columns:
+                                    val_c = ct_counts.loc[r, c]
+                                    val_p = ct_perc.loc[r, c]
+                                    display_table.loc[r, c] = format_cell(val_c, val_p)
+
+                            # For Numeric: Add Average Row
+                            if '숫자' in ctype:
+                                means = working_df.groupby(standard_col)[col].mean()
+                                mean_row = means.reindex(group_order).map(lambda x: f"{x:.2f}" if pd.notnull(x) else "-")
+                                display_table.loc['Average'] = mean_row
+
+                            # Display Table
+                            st.write("**Summary Table**")
+                            st.dataframe(display_table, use_container_width=True)
+
+                            # Sorting for Chart Columns (Target Categories) remains as before
+                            if '숫자' in ctype:
+                                sorted_cols = sorted(crosstab.columns)
+                                crosstab = crosstab.reindex(columns=sorted_cols)
+                            elif 'Boolean' in ctype:
+                                sorted_cols = sorted(crosstab.columns, reverse=True)
+                                crosstab = crosstab.reindex(columns=sorted_cols)
+                            else:
                                 col_sums = crosstab.sum(axis=0).sort_values(ascending=False)
-                                crosstab = crosstab[col_sums.index]
+                                crosstab = crosstab.reindex(columns=col_sums.index)
 
                             # Visualize: 100% Stacked Bar Chart with Explicit Labels
                             # Reset index to make the Group Variable a column
