@@ -249,13 +249,16 @@ def main():
                         try:
                             # For Visualizations, prepare Cross-Tab
                             # Multi-Choice Handling
-                            if '복수' in ctype or 'Comma' in ctype:
+                            if '복수' in ctype or 'Multi-Choice' in ctype or 'Comma' in ctype:
                                 # Explode Target, preserve Standard Col (index)
-                                # Safe explicit construction
-                                sub_df = filtered_df[[standard_col, col]].dropna().copy()
+                                # Safe explicit construction with Index Reset to prevent 'Item wrong length' alignment errors
+                                sub_df = filtered_df[[standard_col, col]].dropna().copy().reset_index(drop=True)
+                                # Explicit assignment
                                 sub_df['__split_val'] = sub_df[col].astype(str).str.split(',')
                                 
                                 exploded = sub_df.explode('__split_val')
+                                # Reset index after explode to ensure unique index for subsequent assignments
+                                exploded = exploded.reset_index(drop=True)
                                 exploded['__split_val'] = exploded['__split_val'].str.strip()
                                 
                                 crosstab = pd.crosstab(exploded[standard_col], exploded['__split_val'], normalize='index')
