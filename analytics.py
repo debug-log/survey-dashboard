@@ -68,7 +68,7 @@ def track_visitor():
 
 def get_visitor_stats():
     """
-    Returns (today_count, total_count).
+    Returns {'today': today_count, 'total': total_count}.
     today_count: Unique visitors today.
     total_count: Unique visitors all-time (or sum of daily uniques).
     """
