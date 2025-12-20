@@ -28,6 +28,8 @@ Comprehensive rules for generating bivariate analysis reports in SurveyAnalytics
 - **Sorting**: Match the table's row order (Group Popularity Descending).
 - **Colors**:
     - **Numeric (1-5)**: Diverging Red-Blue scale (`#EF4444` for 1 -> `#2563EB` for 5).
+    - **Boolean**: Fixed colors (`#2563EB` for True, `#94A3B8` for False).
+    - **Categorical**: Premium 20-color palette starting with Brand colors (#2563EB, #4F46E5, #06B6D4) followed by high-contrast qualitative colors (Amber, Emerald, Pink, etc.).
     - **Branding**: Legend hidden for cleaner horizontal flow.
 - **Formatting**:
     - Tooltips must show Category, Percentage (1-decimal), and count.

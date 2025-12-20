@@ -92,8 +92,22 @@ def run_bivariate_analysis(standard_col, col, ctype, filtered_df):
             color_range = ['#EF4444', '#FCA5A5', '#E5E7EB', '#93C5FD', '#2563EB']
             color_scale = alt.Scale(domain=domain, range=color_range)
             color_encoding = alt.Color('Response', legend=None, scale=color_scale)
+        elif 'Boolean' in ctype:
+            # Fixed colors for Boolean: Blue for True, Gray/Slate for False
+            color_scale = alt.Scale(domain=['True', 'False'], range=['#2563EB', '#94A3B8'])
+            color_encoding = alt.Color('Response', legend=None, scale=color_scale)
         else:
-            color_encoding = alt.Color('Response', legend=None)
+            # Premium Categorical Palette (20 Colors)
+            # Starts with Brand Colors (Primary, Secondary, Accent)
+            premium_palette = [
+                '#2563EB', '#4F46E5', '#06B6D4', # Brand: Blue, Violet, Cyan
+                '#F59E0B', '#10B981', '#EC4899', # Amber, Emerald, Pink
+                '#6366F1', '#8B5CF6', '#F43F5E', # indigo, purple, rose
+                '#14B8A6', '#F97316', '#84CC16', # Teal, Orange, Lime
+                '#3B82F6', '#0EA5E9', '#D946EF', # blue-500, sky-500, fuchsia
+                '#64748B', '#94A3B8', '#CBD5E1'  # Slate shades for balance
+            ]
+            color_encoding = alt.Color('Response', legend=None, scale=alt.Scale(range=premium_palette))
         
         chart = alt.Chart(melted).mark_bar().encode(
             x=alt.X('Proportion', stack='normalize', axis=alt.Axis(format='%', title='Percentage')),
