@@ -90,24 +90,30 @@ def normalize_boolean(df):
     """
     Convert string 'TRUE'/'FALSE' to boolean objects.
     """
+    BOOLEAN_MAP = {'TRUE': True, 'FALSE': False, 'T': True, 'F': False, 'YES': True, 'NO': False, '1': True, '0': False}
+    VALID_BOOL_STRS = set(BOOLEAN_MAP.keys())
+
     for col in df.columns:
         if df[col].dtype == 'object':
-            # Check if majority of values look like booleans
-            unique_vals = [str(v).upper().strip() for v in df[col].dropna().unique()]
-            if len(unique_vals) > 0 and set(unique_vals).issubset({'TRUE', 'FALSE', 'T', 'F', 'YES', 'NO', '1', '0'}):
-                 # Map to True/False
-                 df[col] = df[col].astype(str).str.upper().map({'TRUE': True, 'FALSE': False, 'T': True, 'F': False, 'YES': True, 'NO': False})
-                 # Convert to nullable boolean
+            valid_vals = df[col].dropna().astype(str).str.upper().str.strip()
+            total_valid = len(valid_vals)
+            if total_valid == 0:
+                continue
+            
+            # Check ratio
+            match_count = valid_vals.isin(VALID_BOOL_STRS).sum()
+            if match_count / total_valid > 0.9:
+                 df[col] = df[col].astype(str).str.upper().str.strip().map(BOOLEAN_MAP)
                  df[col] = df[col].astype('boolean')
     return df
 
 def infer_column_types(df):
     """
     Infers semantic types for each column.
-    Returns a dictionary: {col_name: type_string}
-    Types: 'id', 'date', 'boolean', 'multi_choice', 'numeric', 'open_ended', 'categorical'
     """
     types = {}
+    BOOLEAN_MAP = {'TRUE': True, 'FALSE': False, 'T': True, 'F': False, 'YES': True, 'NO': False, '1': True, '0': False}
+    VALID_BOOL_STRS = set(BOOLEAN_MAP.keys())
     
     for col in df.columns:
         valid_rows = df[col].dropna()
@@ -116,7 +122,6 @@ def infer_column_types(df):
         
         # 0. Numeric Check First (Strict)
         if pd.api.types.is_numeric_dtype(df[col]):
-            # If it's numeric but name suggests ID and is unique...
             if ('id' in col.lower() or '아이디' in col) and n_unique == len(df):
                  types[col] = '고유 ID'
             else:
@@ -124,7 +129,6 @@ def infer_column_types(df):
             continue
             
         # 1. Date Check
-        # Keywords: at, date, time, 일시, 날짜
         if pd.api.types.is_datetime64_any_dtype(df[col]):
             types[col] = '날짜형'
             continue
@@ -132,25 +136,26 @@ def infer_column_types(df):
         date_keywords = ['at', 'date', 'time', '일시', '날짜']
         if any(k in col.lower() for k in date_keywords):
              try:
-                 # Try strict parsing
                  pd.to_datetime(valid_rows.iloc[:50], errors='raise')
                  types[col] = '날짜형'
                  continue
              except:
                  pass
         
-        # 2. Boolean Check
-        # Strict Dtype Check
+        # 2. Boolean Check (Strict)
         if pd.api.types.is_bool_dtype(df[col]):
             types[col] = 'Boolean'
             continue
-            
-        # Soft Content Check (if Object type but has boolean values)
+
+        # Soft Content Check (Relaxed)
         if pd.api.types.is_object_dtype(df[col]) or pd.api.types.is_string_dtype(df[col]):
-            unique_vals = [str(v).upper().strip() for v in valid_rows.unique()]
-            if len(unique_vals) > 0 and set(unique_vals).issubset({'TRUE', 'FALSE', 'T', 'F', 'YES', 'NO', '1', '0'}):
-                types[col] = 'Boolean'
-                continue
+            valid_vals = valid_rows.astype(str).str.upper().str.strip()
+            total_valid = len(valid_vals)
+            if total_valid > 0:
+                match_count = valid_vals.isin(VALID_BOOL_STRS).sum()
+                if match_count / total_valid > 0.9:
+                    types[col] = 'Boolean'
+                    continue
             
         # String Logic
         if pd.api.types.is_object_dtype(df[col]):
