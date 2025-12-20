@@ -153,36 +153,35 @@ if uploaded_file is not None:
                                     st.markdown(f"**Average**: `{mean_val:.2f}`")
                                     
                                     # Value Counts
-                                    # User wants 5 (High) at Top -> Descending Sort
-                                    counts = filtered_df[col].value_counts().sort_index(ascending=False)
+                                    counts = filtered_df[col].value_counts().sort_index()
                                     
                                     # Fill Missing Likert Values (if range is small, e.g. 1-5, 1-7, 0-10)
                                     _min, _max = filtered_df[col].min(), filtered_df[col].max()
                                     if (_max - _min) < 12:
-                                        # Assume integer scale: range(min, max+1)
-                                        # Sort descending for display: range(max, min-1, -1) to match counts order
-                                        full_index = range(int(_max), int(_min) - 1, -1)
+                                        full_index = range(int(_min), int(_max) + 1)
                                         counts = counts.reindex(full_index, fill_value=0)
                                     
-                                    # Explicitly frame for Streamlit to avoid 'undefined' labels
+                                    # Explicitly frame
                                     chart_df = pd.DataFrame({'val': counts.index, 'count': counts.values})
-                                    st.bar_chart(chart_df.set_index('val'), horizontal=True)
+                                    # Use Altair for explicit sorting (Label Descending: 5 -> 1)
+                                    chart = plot_chart(chart_df, x_col='count', y_col='val', sort_msg='label_desc')
+                                    st.altair_chart(chart, use_container_width=True)
                                     
                                 # Rule 4: Multi-Choice Comma (Split + Bar)
                                 elif '복수' in ctype or 'Comma' in ctype:
                                     counts = get_multi_choice_exploded_counts(filtered_df[col])
-                                    # User wants High Count at Top -> Descending
-                                    counts = counts.sort_values(ascending=False)
                                     chart_df = pd.DataFrame({'val': counts.index, 'count': counts.values})
-                                    st.bar_chart(chart_df.set_index('val'), horizontal=True)
+                                    # Use Altair for explicit sorting (Count Descending: Max -> Min)
+                                    chart = plot_chart(chart_df, x_col='count', y_col='val', sort_msg='count_desc')
+                                    st.altair_chart(chart, use_container_width=True)
                                     
                                 # Rule 5: Boolean (Horizontal Bar)
                                 elif 'Boolean' in ctype:
                                     counts = filtered_df[col].value_counts()
-                                    # User wants True at Top -> True > False -> Descending
-                                    counts = counts.sort_index(ascending=False)
                                     chart_df = pd.DataFrame({'val': counts.index.astype(str), 'count': counts.values})
-                                    st.bar_chart(chart_df.set_index('val'), horizontal=True)
+                                    # Use Altair for explicit sorting (Label Descending: True -> False)
+                                    chart = plot_chart(chart_df, x_col='count', y_col='val', sort_msg='label_desc')
+                                    st.altair_chart(chart, use_container_width=True)
                                     
                                 # Rule 6: Open-Ended Text (Table)
                                 # "주관식 (Open-ended)" or "주관식 (Short)"
@@ -192,10 +191,10 @@ if uploaded_file is not None:
                                 # Rule 3: Categorical (Bar) - Default Fallback
                                 else:
                                     counts = filtered_df[col].value_counts()
-                                    # User wants High Count at Top -> Descending
-                                    counts = counts.sort_values(ascending=False)
                                     chart_df = pd.DataFrame({'val': counts.index, 'count': counts.values})
-                                    st.bar_chart(chart_df.set_index('val'), horizontal=True)
+                                    # Use Altair for explicit sorting (Count Descending: Max -> Min)
+                                    chart = plot_chart(chart_df, x_col='count', y_col='val', sort_msg='count_desc')
+                                    st.altair_chart(chart, use_container_width=True)
                                     
                             except Exception as e:
                                 st.warning(f"Could not visualize {col}: {e}")
