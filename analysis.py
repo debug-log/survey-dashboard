@@ -29,6 +29,9 @@ def run_bivariate_analysis(standard_col, col, ctype, filtered_df):
             crosstab = pd.crosstab(s_data, t_data, normalize='index')
             working_df = pd.DataFrame({standard_col: s_data, col: t_data})
 
+        # CRITICAL FIX: Ensure crosstab columns are strings to match t_order types (prevents empty charts)
+        crosstab.columns = crosstab.columns.astype(str)
+
         # Global Sort Order (Groups by Popularity)
         group_order = s_data.dropna().value_counts().index.tolist()
 
@@ -93,9 +96,9 @@ def run_bivariate_analysis(standard_col, col, ctype, filtered_df):
         melted['Response'] = melted['Response'].astype(str)
 
         if '숫자' in ctype:
-            # High Visibility Gradient for Numeric (Red-Blue scale is usually best for visibility)
+            # Red-Blue Diverging style with Gray in the middle (Red, light red, gray, light blue, blue)
             domain = ['1', '2', '3', '4', '5']
-            color_range = ['#D0021B', '#F5A623', '#F8E71C', '#7ED321', '#4A90E2'] # High contrast vivid colors
+            color_range = ['#EF4444', '#FCA5A5', '#E5E7EB', '#93C5FD', '#2563EB'] 
             color_encoding = alt.Color('Response', scale=alt.Scale(domain=domain, range=color_range), sort=domain)
         elif 'Boolean' in ctype:
             # High Visibility for Boolean: Vivid Blue vs Bright Gray/Slate
