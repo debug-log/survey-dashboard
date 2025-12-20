@@ -237,16 +237,16 @@ def main():
                 for col in relevant_cols:
                     ctype = col_types.get(col, "Unknown")
                     
-                    # Rule 1: Skip ID & Date
-                    if 'ID' in ctype or '날짜' in ctype:
+                    # Rule 1: Skip ID, Date, and Text (Open-Ended)
+                    if any(x in ctype for x in ['ID', '날짜', '주관식', 'Short']):
+                        continue
+
+                    # Rule 2: Skip Self-Comparison
+                    if col == standard_col:
                         continue
 
                     with st.expander(f"{col}  (by {standard_col})", expanded=True):
                         try:
-                            # Rule 6: Open-Ended Text (Skip in Cross-Tab)
-                            if ('주관식' in ctype) or ('Short' in ctype):
-                                continue
-
                             # For Visualizations, prepare Cross-Tab
                             # Multi-Choice Handling
                             if '복수' in ctype or 'Comma' in ctype:
