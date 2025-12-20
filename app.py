@@ -288,17 +288,21 @@ def main():
                             # Visualize: 100% Stacked Bar Chart with Explicit Labels
                             # Reset index to make the Group Variable a column
                             vis_df = crosstab.reset_index()
+                            # SAFE RENAMING: Rename the group column to 'GroupLabel' to avoid Altair issues with special chars (., [], etc.)
+                            safe_group_col = "__GroupLabel__"
+                            vis_df.rename(columns={vis_df.columns[0]: safe_group_col}, inplace=True)
+                            
                             # Melt to long format for Altair
-                            melted = vis_df.melt(id_vars=standard_col, var_name='Response', value_name='Proportion')
+                            melted = vis_df.melt(id_vars=safe_group_col, var_name='Response', value_name='Proportion')
                             
                             import altair as alt
                             
                             chart = alt.Chart(melted).mark_bar().encode(
                                 x=alt.X('Proportion', stack='normalize', axis=alt.Axis(format='%', title='Percentage')),
-                                y=alt.Y(standard_col, title=None, sort=None), # Use the actual Group column name
+                                y=alt.Y(safe_group_col, title=None, sort=None), 
                                 color=alt.Color('Response', legend=alt.Legend(title=col)),
                                 tooltip=[
-                                    alt.Tooltip(standard_col, title='Group'),
+                                    alt.Tooltip(safe_group_col, title='Group'),
                                     alt.Tooltip('Response', title='Response'),
                                     alt.Tooltip('Proportion', format='.1%', title='Percentage')
                                 ]
