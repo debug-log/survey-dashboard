@@ -236,31 +236,4 @@ def infer_column_types(df):
     
     return types
 
-def plot_chart(df, x_col, y_col, sort_msg=None):
-    """
-    Creates a horizontal bar chart using Altair with strict sorting control.
-    sort_msg options:
-    - 'count_desc': Sort Y by X (Count) descending. (For Categories)
-    - 'label_desc': Sort Y by Label descending. (For Numeric 5->1, Boolean True->False)
-    """
-    import altair as alt
-    
-    # Base Chart
-    base = alt.Chart(df).mark_bar().encode(
-        x=alt.X(f"{x_col}:Q", title=None), # Quantitative
-        y=alt.Y(
-            f"{y_col}:N", # Nominal
-            title=None, 
-            sort=alt.EncodingSortField(field=x_col, order="descending") if sort_msg == 'count_desc' 
-            else alt.SortField(field=y_col, order="descending") # label_desc or default
-        ),
-        tooltip=[y_col, x_col]
-    ).properties(
-        height=alt.Step(30) # Fixed height per bar for readability
-    ).configure_axis(
-        grid=False
-    ).configure_view(
-        strokeWidth=0
-    )
-    
-    return base
+

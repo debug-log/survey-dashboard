@@ -1,7 +1,9 @@
 import streamlit as st
 import pandas as pd
-from utils import load_data, filter_dataframe, normalize_boolean, infer_column_types, clean_column_names, get_multi_choice_exploded_counts, plot_chart
+from utils import load_data, filter_dataframe, normalize_boolean, infer_column_types, clean_column_names, get_multi_choice_exploded_counts
 from analytics import track_visitor, get_visitor_stats
+from visuals import render_univariate_visual
+from analysis import run_bivariate_analysis
 
 # Page Config
 st.set_page_config(page_title="SurveyAnalytics", layout="wide", page_icon="📊")
@@ -173,233 +175,27 @@ def main():
             
             relevant_cols = [c for c in filtered_df.columns if c != standard_col]
             
-            # --- UNIVARIATE ANALYSIS (No Standard Variable) ---
             if standard_col == "None":
+                # --- UNIVARIATE ANALYSIS ---
                 for col in relevant_cols:
                     ctype = col_types.get(col, "Unknown")
-                    
-                    # Rule 1: Skip ID & Date
                     if 'ID' in ctype or '날짜' in ctype:
                         continue
                         
                     with st.expander(f"{col}", expanded=True):
-                        try:
-                            # Rule 2: Numeric (Bar + Mean)
-                            if '숫자' in ctype:
-                                mean_val = filtered_df[col].mean()
-                                st.markdown(f"**Average**: `{mean_val:.2f}`")
-                                
-                                # Value Counts
-                                counts = filtered_df[col].value_counts().sort_index()
-                                
-                                # Fill Missing Likert Values (range check)
-                                _min, _max = filtered_df[col].min(), filtered_df[col].max()
-                                if (_max - _min) < 12:
-                                    full_index = range(int(_min), int(_max) + 1)
-                                    counts = counts.reindex(full_index, fill_value=0)
-                                
-                                # Explicit frame + Altair Sort (Label Desc: 5->1)
-                                chart_df = pd.DataFrame({'val': counts.index, 'count': counts.values})
-                                chart = plot_chart(chart_df, x_col='count', y_col='val', sort_msg='label_desc')
-                                st.altair_chart(chart, use_container_width=True)
-                                
-                            # Rule 4: Multi-Choice Comma (Split + Bar)
-                            elif '복수' in ctype or 'Comma' in ctype:
-                                counts = get_multi_choice_exploded_counts(filtered_df[col])
-                                chart_df = pd.DataFrame({'val': counts.index, 'count': counts.values})
-                                # Count Desc (Max->Min)
-                                chart = plot_chart(chart_df, x_col='count', y_col='val', sort_msg='count_desc')
-                                st.altair_chart(chart, use_container_width=True)
-                                
-                            # Rule 5: Boolean (Horizontal Bar)
-                            elif 'Boolean' in ctype:
-                                counts = filtered_df[col].value_counts()
-                                chart_df = pd.DataFrame({'val': counts.index.astype(str), 'count': counts.values})
-                                # Label Desc (True->False)
-                                chart = plot_chart(chart_df, x_col='count', y_col='val', sort_msg='label_desc')
-                                st.altair_chart(chart, use_container_width=True)
-                                
-                            # Rule 6: Open-Ended Text (Table)
-                            elif ('주관식' in ctype and 'Open-ended' in ctype) or ('Short' in ctype):
-                                st.dataframe(filtered_df[[col]].dropna(), use_container_width=True)
-
-                            # Rule 3: Categorical (Bar)
-                            else:
-                                counts = filtered_df[col].value_counts()
-                                chart_df = pd.DataFrame({'val': counts.index, 'count': counts.values})
-                                # Count Desc (Max->Min)
-                                chart = plot_chart(chart_df, x_col='count', y_col='val', sort_msg='count_desc')
-                                st.altair_chart(chart, use_container_width=True)
-                                
-                        except Exception as e:
-                            st.warning(f"Could not visualize {col}: {e}")
-
-            # --- BIVARIATE ANALYSIS (Cross-Tab) ---
+                        render_univariate_visual(col, ctype, filtered_df)
             else:
+                # --- BIVARIATE ANALYSIS ---
                 st.info(f"Cross-analyzing against: **{standard_col}**")
-                
                 for col in relevant_cols:
                     ctype = col_types.get(col, "Unknown")
-                    
-                    # Rule 1: Skip ID, Date, and Text (Open-Ended)
                     if any(x in ctype for x in ['ID', '날짜', '주관식', 'Short']):
                         continue
-
-                    # Rule 2: Skip Self-Comparison
                     if col == standard_col:
                         continue
 
                     with st.expander(f"{col}  (by {standard_col})", expanded=True):
-                        try:
-                            # For Visualizations, prepare Cross-Tab
-                            # --- DATA PREPARATION (Safe Series Extraction) ---
-                            # Robustly extract exactly one series for each variable (handle duplicate collisions)
-                            s_data = filtered_df[standard_col]
-                            if hasattr(s_data, 'ndim') and s_data.ndim > 1: s_data = s_data.iloc[:, 0]
-                            
-                            t_data = filtered_df[col]
-                            if hasattr(t_data, 'ndim') and t_data.ndim > 1: t_data = t_data.iloc[:, 0]
-
-                            # Multi-Choice Handling
-                            if '복수' in ctype or 'Multi-Choice' in ctype or 'Comma' in ctype:
-                                # Safe explicit construction of sub_df with unique internal names temporarily
-                                sub_df = pd.DataFrame({'__G__': s_data, '__T__': t_data}).dropna().copy().reset_index(drop=True)
-                                sub_df['__split_val'] = sub_df['__T__'].astype(str).str.split(',')
-                                
-                                exploded = sub_df.explode('__split_val')
-                                exploded = exploded.reset_index(drop=True)
-                                exploded['__split_val'] = exploded['__split_val'].str.strip()
-                                
-                                crosstab = pd.crosstab(exploded['__G__'], exploded['__split_val'], normalize='index')
-                                # For subsequent table/sorting logic
-                                working_df = pd.DataFrame({standard_col: s_data, col: t_data})
-                            else:
-                                crosstab = pd.crosstab(s_data, t_data, normalize='index')
-                                working_df = pd.DataFrame({standard_col: s_data, col: t_data})
-
-                            # Global Sort Order: Sort Groups by Total Count Descending (Popularity)
-                            group_order = s_data.dropna().value_counts().index.tolist()
-
-                            # --- CROSS-TAB TABLE PREPARATION ---
-                            # Columns: Group Variable (standard_col), Rows: Target Variable (col)
-                            # Cell Value: "Count (Percentage%)"
-                            
-                            # Determine Target Row Order
-                            if '숫자' in ctype:
-                                # Likert 1-5 Ascending (ensure strings for table alignment)
-                                try:
-                                    t_range = [int(v) for v in crosstab.columns if str(v).lower().replace('.0','') .isdigit()]
-                                    t_order = [str(v) for v in sorted(t_range)] if t_range else [str(x) for x in sorted(crosstab.columns)]
-                                except:
-                                    t_order = [str(x) for x in sorted(crosstab.columns)]
-                            elif 'Boolean' in ctype:
-                                # Use explicit string labels to prevent checkbox rendering and ensure alignment
-                                t_order = ["True", "False"]
-                            else:
-                                # Categorical / Multi: Sort by popularity
-                                t_order = [str(x) for x in crosstab.sum(axis=0).sort_values(ascending=False).index.tolist()]
-
-                           # --- CROSS-TAB TABLE PREPARATION (Transposed: Groups as Rows) ---
-                            if '복수' in ctype or 'Multi-Choice' in ctype or 'Comma' in ctype:
-                                ct_counts = pd.crosstab(exploded['__G__'], exploded['__split_val'])
-                                ct_perc = pd.crosstab(exploded['__G__'], exploded['__split_val'], normalize='index')
-                            else:
-                                ct_counts = pd.crosstab(s_data, t_data)
-                                ct_perc = pd.crosstab(s_data, t_data, normalize='index')
-
-                            # ENSURE STRING COLUMNS: Fix for '0 (0.0%)' bug where numeric 1 != string '1'
-                            ct_counts.columns = ct_counts.columns.astype(str)
-                            ct_perc.columns = ct_perc.columns.astype(str)
-
-                            # Align with orders (all strings now)
-                            ct_counts = ct_counts.reindex(index=group_order, columns=t_order).fillna(0).astype(int)
-                            ct_perc = ct_perc.reindex(index=group_order, columns=t_order).fillna(0)
-
-                            # Format Cells
-                            display_table = pd.DataFrame(index=group_order, columns=t_order)
-                            for r in group_order:
-                                for c in t_order:
-                                    val_c = ct_counts.loc[r, c]
-                                    val_p = ct_perc.loc[r, c]
-                                    display_table.loc[r, c] = f"{val_c:,} ({val_p*100:.1f}%)"
-
-                            # For Numeric: Add Average Column
-                            if '숫자' in ctype:
-                                means = working_df.groupby(standard_col)[col].mean()
-                                display_table['Average'] = means.reindex(group_order).map(lambda x: f"{x:.2f}" if pd.notnull(x) else "-")
-
-                            # UI Refinement
-                            display_table.index = display_table.index.astype(str)
-                            display_table = display_table.reset_index().rename(columns={'index': 'Group'})
-
-                            # Display Table
-                            st.write(f"**Summary Table**: {col}")
-                            
-                            # Build column config to ensure equal widths for category columns
-                            col_config = {"Group": st.column_config.TextColumn("Group", width="medium")}
-                            for c in t_order:
-                                col_config[str(c)] = st.column_config.TextColumn(str(c), width="small")
-                            if '숫자' in ctype:
-                                col_config['Average'] = st.column_config.TextColumn("Average", width="small")
-
-                            st.dataframe(
-                                display_table, 
-                                use_container_width=True, 
-                                hide_index=True,
-                                column_config=col_config
-                            )
-
-                            # Sorting for Chart Columns (Target Categories) remains as before
-                            if '숫자' in ctype:
-                                sorted_cols = sorted(crosstab.columns)
-                                crosstab = crosstab.reindex(columns=sorted_cols)
-                            elif 'Boolean' in ctype:
-                                sorted_cols = sorted(crosstab.columns, reverse=True)
-                                crosstab = crosstab.reindex(columns=sorted_cols)
-                            else:
-                                col_sums = crosstab.sum(axis=0).sort_values(ascending=False)
-                                crosstab = crosstab.reindex(columns=col_sums.index)
-
-                            # Visualize: 100% Stacked Bar Chart with Explicit Labels
-                            # Reset index to make the Group Variable a column
-                            vis_df = crosstab.reset_index()
-                            # SAFE RENAMING: Rename the group column to 'GroupLabel' to avoid Altair issues with special chars (., [], etc.)
-                            safe_group_col = "__GroupLabel__"
-                            vis_df.rename(columns={vis_df.columns[0]: safe_group_col}, inplace=True)
-                            
-                            # Melt to long format for Altair
-                            melted = vis_df.melt(id_vars=safe_group_col, var_name='Response', value_name='Proportion')
-                            
-                            import altair as alt
-                            
-                            # --- COLOR ENCODING (Restore Gradient) ---
-                            if '숫자' in ctype:
-                                # Enforce 1-5 Gradient Scale (Red -> Blue)
-                                domain = ['1', '2', '3', '4', '5']
-                                color_range = ['#EF4444', '#FCA5A5', '#E5E7EB', '#93C5FD', '#2563EB']
-                                color_scale = alt.Scale(domain=domain, range=color_range)
-                                color_encoding = alt.Color('Response', legend=None, scale=color_scale)
-                            else:
-                                color_encoding = alt.Color('Response', legend=None)
-                            
-                            chart = alt.Chart(melted).mark_bar().encode(
-                                x=alt.X('Proportion', stack='normalize', axis=alt.Axis(format='%', title='Percentage')),
-                                y=alt.Y(safe_group_col, title=None, sort=group_order), 
-                                color=color_encoding,
-                                tooltip=[
-                                    alt.Tooltip(safe_group_col, title='Group'),
-                                    alt.Tooltip('Response', title='Response'),
-                                    alt.Tooltip('Proportion', format='.1%', title='Percentage')
-                                ]
-                            ).properties(height=300 + (len(vis_df) * 10)) # Dynamic height
-                            
-                            st.altair_chart(chart, use_container_width=True)
-                            
-                        except Exception as e:
-                            import traceback
-                            st.warning(f"Analysis failed for **{col}**")
-                            with st.expander("Show Detailed Error (Debugging)"):
-                                st.code(traceback.format_exc())
+                        run_bivariate_analysis(standard_col, col, ctype, filtered_df)
 
 if __name__ == "__main__":
     main()
