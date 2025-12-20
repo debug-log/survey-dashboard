@@ -285,9 +285,26 @@ def main():
                                 col_sums = crosstab.sum(axis=0).sort_values(ascending=False)
                                 crosstab = crosstab[col_sums.index]
 
-                            # Visualize: 100% Stacked Bar Chart
-                            # Since crosstab is normalized (rows sum to 1), simple stacked bar chart works.
-                            st.bar_chart(crosstab, horizontal=True, stack=True)
+                            # Visualize: 100% Stacked Bar Chart with Explicit Labels
+                            # Reset index to make the Group Variable a column
+                            vis_df = crosstab.reset_index()
+                            # Melt to long format for Altair
+                            melted = vis_df.melt(id_vars=standard_col, var_name='Response', value_name='Proportion')
+                            
+                            import altair as alt
+                            
+                            chart = alt.Chart(melted).mark_bar().encode(
+                                x=alt.X('Proportion', stack='normalize', axis=alt.Axis(format='%', title='Percentage')),
+                                y=alt.Y(standard_col, title=None, sort=None), # Use the actual Group column name
+                                color=alt.Color('Response', legend=alt.Legend(title=col)),
+                                tooltip=[
+                                    alt.Tooltip(standard_col, title='Group'),
+                                    alt.Tooltip('Response', title='Response'),
+                                    alt.Tooltip('Proportion', format='.1%', title='Percentage')
+                                ]
+                            ).properties(height=300 + (len(vis_df) * 10)) # Dynamic height
+                            
+                            st.altair_chart(chart, use_container_width=True)
                             
                         except Exception as e:
                             st.warning(f"Could not analyze {col}: {e}")
