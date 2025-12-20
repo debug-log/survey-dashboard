@@ -31,29 +31,52 @@ st.markdown("""
         font-size: 0.85rem;
     }
 
-    /* Styling for Sidebar "Cards" */
-    div[data-testid="stSidebar"] div[data-testid="stInfo"] {
-        background-color: #FFFFFF;
-        border: 1px solid #e0e0e0;
-        border-radius: 6px;
-        box-shadow: 0 2px 4px rgba(0,0,0,0.05);
-        color: #111827;
-        padding: 0.5rem;
-        transition: transform 0.2s;
-        font-size: 0.85rem;
-        margin-bottom: 0.5rem;
-        line-height: 1.2;
+    /* Styling for Sidebar "Cards" replaced by Compact List */
+    .variable-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 6px 8px;
+        border-bottom: 1px solid #f0f0f0;
+        font-size: 0.8rem;
+        color: #374151;
+        background-color: white;
     }
-    div[data-testid="stSidebar"] div[data-testid="stInfo"] p {
-        font-size: 0.85rem;
-        margin-bottom: 0px;
+    .variable-row:hover {
+        background-color: #f9fafb;
     }
+    .variable-name {
+        font-weight: 500;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        margin-right: 8px;
+        flex-grow: 1;
+    }
+    .type-badge {
+        font-size: 0.65rem;
+        padding: 2px 6px;
+        border-radius: 999px;
+        text-transform: uppercase;
+        font-weight: 600;
+        white-space: nowrap;
+        flex-shrink: 0;
+    }
+    
+    /* Type Badge Colors */
+    .badge-id { background-color: #F3F4F6; color: #4B5563; }
+    .badge-date { background-color: #FEF3C7; color: #D97706; }
+    .badge-bool { background-color: #D1FAE5; color: #059669; }
+    .badge-num { background-color: #DBEAFE; color: #2563EB; }
+    .badge-multi { background-color: #E0E7FF; color: #4F46E5; }
+    .badge-text { background-color: #FCE7F3; color: #DB2777; }
+    .badge-cat { background-color: #F1F5F9; color: #475569; }
 
-    div[data-testid="stSidebar"] div[data-testid="stInfo"]:hover {
-        transform: translateY(-1px);
-        box-shadow: 0 4px 8px rgba(0,0,0,0.1);
-        border-color: #2563EB; /* Primary Blue on Hover */
+    div[data-testid="stSidebar"] div[data-testid="stInfo"] {
+         display: none; /* Hide old cards if any remain */
     }
+    /* ... (rest of CSS) */
+
     
     /* Clean up the main header */
     .block-container {
@@ -152,10 +175,43 @@ if uploaded_file is not None:
 
         # --- Sidebar: Variable Cards ---
         with st.sidebar:
+            st.markdown('<div style="margin-top: 10px; border: 1px solid #e5e7eb; border-radius: 6px; overflow: hidden;">', unsafe_allow_html=True)
+            
             for col_name in df.columns:
-                c_type = col_types.get(col_name, "Unknown")
-                with st.container():
-                    st.info(f"**{col_name}**\n\nType: `{c_type}`")
+                c_type_raw = col_types.get(col_name, "Unknown")
+                
+                # Map raw type to CSS class and Short Label
+                badge_class = "badge-cat" # Default
+                short_label = "CAT"
+                
+                if "ID" in c_type_raw:
+                    badge_class = "badge-id"
+                    short_label = "ID"
+                elif "날짜" in c_type_raw:
+                    badge_class = "badge-date"
+                    short_label = "DATE"
+                elif "Boolean" in c_type_raw:
+                    badge_class = "badge-bool"
+                    short_label = "BOOL"
+                elif "숫자" in c_type_raw:
+                    badge_class = "badge-num"
+                    short_label = "NUM"
+                elif "복수" in c_type_raw:
+                    badge_class = "badge-multi"
+                    short_label = "MULTI"
+                elif "주관식" in c_type_raw:
+                    badge_class = "badge-text"
+                    short_label = "TEXT"
+                
+                # Render Row
+                st.markdown(f"""
+                <div class="variable-row">
+                    <span class="variable-name" title="{col_name}">{col_name}</span>
+                    <span class="type-badge {badge_class}">{short_label}</span>
+                </div>
+                """, unsafe_allow_html=True)
+                
+            st.markdown('</div>', unsafe_allow_html=True)
 
         # --- Main Panel: Analysis ---
         with main_col:
