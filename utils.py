@@ -181,27 +181,24 @@ def infer_column_types(df):
             valid_rows_str = valid_rows.astype(str)
             avg_len = valid_rows_str.str.len().mean() if len(valid_rows_str) > 0 else 0
             
-            # 3. ID vs Open-Ended Distinction (High Cardinality)
-            is_unique_or_high_cardinality = n_unique > (len(df) * 0.9)
+            # 3. ID Check (Strict)
+            # Rule: Unique, No Missing, Alphanumeric only
+            is_unique = (n_unique == len(df))
+            no_missing = (df[col].isnull().sum() == 0)
             
-            if is_unique_or_high_cardinality:
-                # Is it an ID or just unique text?
+            if is_unique and no_missing:
+                # Check if strictly alphanumeric
+                is_alphanumeric = valid_rows_str.str.match(r'^[a-zA-Z0-9]+$').all()
                 
-                # A. Keyword Check
-                if 'id' in col.lower() or '아이디' in col or 'code' in col.lower():
-                    types[col] = '고유 ID'
-                    continue
+                if is_alphanumeric:
+                     # It's unique, no missing, and alphanumeric -> High confidence ID
+                     types[col] = '고유 ID'
+                     continue
                 
-                # B. Length & Structure Check
-                # IDs are usually short (< 20 chars) and have few spaces
-                has_many_spaces = valid_rows_str.str.count(' ').mean() > 2
-                if avg_len < 20 and not has_many_spaces:
-                    types[col] = '고유 ID'
-                    continue
-                else:
-                    # Long or sentence-like -> Open-Ended
-                    types[col] = '주관식 (Open-ended)'
-                    continue
+                # If not strictly alphanumeric, but name says ID?
+                if ('id' in col.lower() or '아이디' in col or 'code' in col.lower()) and avg_len < 30:
+                     types[col] = '고유 ID'
+                     continue
             
             # 4. Multi-Choice (Comma Separated) vs Open-Ended
             if valid_rows_str.str.contains(',').any():
