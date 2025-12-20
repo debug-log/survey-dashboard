@@ -264,8 +264,8 @@ def main():
 
                             # Sorting Columns (Target Categories)
                             if '숫자' in ctype:
-                                # Sort Columns by Label Descending (5, 4, 3...)
-                                sorted_cols = sorted(crosstab.columns, reverse=True)
+                                # Sort Columns by Label Ascending (1, 2, 3...) for Red->Blue/Left->Right flow
+                                sorted_cols = sorted(crosstab.columns)
                                 crosstab = crosstab[sorted_cols]
                                 
                                 # Show Mean & Count comparison table
@@ -299,10 +299,11 @@ def main():
 
                             # Define Color Schema
                             if '숫자' in ctype:
-                                # Enforce 1-5 Gradient Scale (Blues)
-                                # Ensure domain matches the stringified values in 'Response'
+                                # Enforce 1-5 Gradient Scale (Red -> Blue)
+                                # 1 (Red), 2 (Light Red), 3 (Gray), 4 (Light Blue), 5 (Blue)
                                 domain = ['1', '2', '3', '4', '5']
-                                color_scale = alt.Scale(domain=domain, scheme='blues')
+                                color_range = ['#EF4444', '#FCA5A5', '#E5E7EB', '#93C5FD', '#2563EB']
+                                color_scale = alt.Scale(domain=domain, range=color_range)
                                 color_encoding = alt.Color('Response', legend=None, scale=color_scale)
                             else:
                                 # Default categorical colors, no legend
