@@ -124,9 +124,19 @@ def main():
             
             st.markdown("---")
             st.markdown("### Analysis Settings")
+            
+            # Filter options for Cross Analysis (Standard Variable)
+            # Allowed: Categorical, Boolean, Numeric
+            # Blocked: ID, Date, Text
+            cross_candidates = []
+            for c, t in col_types.items():
+                if any(x in t for x in ['ID', '날짜', '주관식', 'Short']):
+                    continue
+                cross_candidates.append(c)
+                
             standard_col = st.selectbox(
-                "분석 기준 변수 (Standard Variable)", 
-                options=["None"] + list(df.columns),
+                "교차 변수 (Cross Variable)", 
+                options=["None"] + cross_candidates,
                 index=0
             )
 
