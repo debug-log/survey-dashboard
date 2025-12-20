@@ -111,35 +111,75 @@ if uploaded_file is not None:
         
         # TAB 2: Report
         with tab_report:
-            # Filters Area
-            with st.expander("응답 필터", expanded=True):
-                 filtered_df = filter_dataframe(df, force_show=True)
+            # Layout: Main Analysis (Left/Center) vs Filters (Right)
+            main_area, filter_col = st.columns([3, 1])
             
-            st.markdown("---")
-            st.subheader("교차 분석 및 시각화")
+            # --- Right Panel: Filters ---
+            with filter_col:
+                st.subheader("응답 필터")
+                # Use the modified filter_dataframe with force_show=True
+                filtered_df = filter_dataframe(df, force_show=True)
+            
+            # --- Main Panel: Analysis ---
+            with main_area:
+                st.subheader("교차 분석 및 시각화")
 
-            # Selection Area (Standard Variable only)
-            standard_col = st.selectbox(
-                "분석 기준 변수 (Standard Variable) 선택", 
-                filtered_df.columns, 
-                index=None, 
-                placeholder="변수를 선택해주세요..."
-            )
+                # Selection Area (Standard Variable)
+                standard_col = st.selectbox(
+                    "분석 기준 변수 (Standard Variable) 선택", 
+                    filtered_df.columns, 
+                    index=None, 
+                    placeholder="선택 시 교차분석 모드로 전환됩니다..."
+                )
+                
+                st.markdown("---")
 
-            if standard_col:
-                st.warning(f"⚠️ **{standard_col}** 변수를 기준으로 모든 컬럼과의 교차표를 생성합니다. 데이터 양에 따라 시간이 소요될 수 있습니다.")
-                
-                # Loop through ALL other columns
-                target_cols = [c for c in filtered_df.columns if c != standard_col]
-                
-                for target_col in target_cols:
-                    with st.expander(f"📌 {standard_col} x {target_col}", expanded=True):
-                        try:
-                            # Create Crosstab
-                            crosstab = pd.crosstab(filtered_df[target_col], filtered_df[standard_col], margins=True)
-                            st.dataframe(crosstab, use_container_width=True)
-                        except Exception as e:
-                            st.error(f"Error analyzing {target_col}: {e}")
+                # MODE 1: Univariate Analysis (Default)
+                if not standard_col:
+                    st.info("📌 기준 변수를 선택하지 않으면, 전체 문항에 대한 기본 빈도 분석을 표시합니다.")
+                    
+                    for col in filtered_df.columns:
+                        # Skip ID-like columns for visualization noise reduction
+                        if col_types.get(col) == '고유 ID':
+                            continue
+                            
+                        with st.expander(f"📊 {col}", expanded=True):
+                            try:
+                                # Determine Chart Type
+                                if pd.api.types.is_numeric_dtype(filtered_df[col]):
+                                    st.bar_chart(filtered_df[col])
+                                else:
+                                    # Categorical / String / Boolean: Show Count
+                                    counts = filtered_df[col].value_counts()
+                                    st.bar_chart(counts)
+                            except Exception as e:
+                                st.warning(f"Could not visualize {col}: {e}")
+
+                # MODE 2: Bivariate Analysis (Crosstab)
+                else:
+                    st.success(f"📌 **{standard_col}** 변수를 기준으로 교차 분석을 수행합니다.")
+                    
+                    # Loop through ALL other columns
+                    target_cols = [c for c in filtered_df.columns if c != standard_col]
+                    
+                    for target_col in target_cols:
+                        # Skip ID-like columns
+                        if col_types.get(target_col) == '고유 ID':
+                             continue
+
+                        with st.expander(f"📌 {standard_col} x {target_col}", expanded=True):
+                            try:
+                                # Create Crosstab
+                                crosstab = pd.crosstab(filtered_df[target_col], filtered_df[standard_col], margins=True)
+                                
+                                # Visualize (Exclude Margins for Chart)
+                                chart_data = pd.crosstab(filtered_df[target_col], filtered_df[standard_col])
+                                st.bar_chart(chart_data)
+                                
+                                # Show Data Table
+                                st.dataframe(crosstab, use_container_width=True)
+                            except Exception as e:
+                                st.error(f"Error analyzing {target_col}: {e}")
 
 else:
     # Landing State
