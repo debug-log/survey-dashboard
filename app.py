@@ -296,11 +296,22 @@ def main():
                             melted = vis_df.melt(id_vars=safe_group_col, var_name='Response', value_name='Proportion')
                             
                             import altair as alt
+
+                            # Define Color Schema
+                            if '숫자' in ctype:
+                                # Enforce 1-5 Gradient Scale (Blues)
+                                # Ensure domain matches the stringified values in 'Response'
+                                domain = ['1', '2', '3', '4', '5']
+                                color_scale = alt.Scale(domain=domain, scheme='blues')
+                                color_encoding = alt.Color('Response', legend=None, scale=color_scale)
+                            else:
+                                # Default categorical colors, no legend
+                                color_encoding = alt.Color('Response', legend=None)
                             
                             chart = alt.Chart(melted).mark_bar().encode(
                                 x=alt.X('Proportion', stack='normalize', axis=alt.Axis(format='%', title='Percentage')),
                                 y=alt.Y(safe_group_col, title=None, sort=None), 
-                                color=alt.Color('Response', legend=alt.Legend(title=col)),
+                                color=color_encoding,
                                 tooltip=[
                                     alt.Tooltip(safe_group_col, title='Group'),
                                     alt.Tooltip('Response', title='Response'),
