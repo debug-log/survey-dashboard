@@ -18,10 +18,14 @@ def clean_column_names(df):
     """
     Decodes HTML entities in column names and normalizes spaces.
     e.g. &nbsp; -> space, &gt; -> >, &lt; -> <
-    Also replaces non-breaking spaces (\xa0) with regular spaces.
+    Also replaces non-breaking spaces (\xa0) with regular spaces using logic.
     """
     import html
-    df.columns = [html.unescape(col).replace('\xa0', ' ') for col in df.columns]
+    import re
+    df.columns = [
+        re.sub(r'\s+', ' ', html.unescape(col).replace('\xa0', ' ')).strip()
+        for col in df.columns
+    ]
     return df
 
 def get_multi_choice_exploded_counts(series):
