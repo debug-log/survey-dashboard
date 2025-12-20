@@ -65,11 +65,11 @@ def main():
         elif "복수" in ctype: badge_class = "badge-multi"
         
         variable_list_html += f"""
-        <div class='variable-item'>
-            <span class='variable-name'>{col}</span>
-            <span class='variable-badge {badge_class}'>{ctype}</span>
-        </div>
-        """
+<div class='variable-item'>
+    <span class='variable-name'>{col}</span>
+    <span class='variable-badge {badge_class}'>{ctype}</span>
+</div>
+"""
     variable_list_html += "</div>"
     st.sidebar.markdown(variable_list_html, unsafe_allow_html=True)
     
