@@ -250,34 +250,33 @@ def main():
                     with st.expander(f"{col}  (by {standard_col})", expanded=True):
                         try:
                             # For Visualizations, prepare Cross-Tab
+                            # --- DATA PREPARATION (Safe Series Extraction) ---
+                            # Robustly extract exactly one series for each variable (handle duplicate collisions)
+                            s_data = filtered_df[standard_col]
+                            if hasattr(s_data, 'ndim') and s_data.ndim > 1: s_data = s_data.iloc[:, 0]
+                            
+                            t_data = filtered_df[col]
+                            if hasattr(t_data, 'ndim') and t_data.ndim > 1: t_data = t_data.iloc[:, 0]
+
                             # Multi-Choice Handling
                             if '복수' in ctype or 'Multi-Choice' in ctype or 'Comma' in ctype:
-                                # Explode Target, preserve Standard Col (index)
-                                # Robust Selection: Take first column if duplicated
-                                s_data = filtered_df[standard_col]
-                                t_data = filtered_df[col]
-                                if isinstance(s_data, pd.DataFrame): s_data = s_data.iloc[:, 0]
-                                if isinstance(t_data, pd.DataFrame): t_data = t_data.iloc[:, 0]
-                                
-                                sub_df = pd.DataFrame({standard_col: s_data, col: t_data}).dropna().copy().reset_index(drop=True)
-                                sub_df['__split_val'] = sub_df[col].astype(str).str.split(',')
+                                # Safe explicit construction of sub_df with unique internal names temporarily
+                                sub_df = pd.DataFrame({'__G__': s_data, '__T__': t_data}).dropna().copy().reset_index(drop=True)
+                                sub_df['__split_val'] = sub_df['__T__'].astype(str).str.split(',')
                                 
                                 exploded = sub_df.explode('__split_val')
                                 exploded = exploded.reset_index(drop=True)
                                 exploded['__split_val'] = exploded['__split_val'].str.strip()
                                 
-                                crosstab = pd.crosstab(exploded[standard_col], exploded['__split_val'], normalize='index')
+                                crosstab = pd.crosstab(exploded['__G__'], exploded['__split_val'], normalize='index')
+                                # For subsequent table/sorting logic
+                                working_df = pd.DataFrame({standard_col: s_data, col: t_data})
                             else:
-                                # Robust Selection for Standard and Target
-                                s_data = filtered_df[standard_col]
-                                t_data = filtered_df[col]
-                                if isinstance(s_data, pd.DataFrame): s_data = s_data.iloc[:, 0]
-                                if isinstance(t_data, pd.DataFrame): t_data = t_data.iloc[:, 0]
-                                
                                 crosstab = pd.crosstab(s_data, t_data, normalize='index')
+                                working_df = pd.DataFrame({standard_col: s_data, col: t_data})
 
                             # Global Sort Order: Sort Groups by Total Count Descending (Popularity)
-                            group_order = filtered_df[standard_col].value_counts().index.tolist()
+                            group_order = s_data.dropna().value_counts().index.tolist()
 
                             # Sorting Columns (Target Categories)
                             if '숫자' in ctype:
@@ -286,8 +285,9 @@ def main():
                                 crosstab = crosstab[sorted_cols]
                                 
                                 # Show Mean & Count comparison table
-                                mean_df = filtered_df.groupby(standard_col)[col].agg(['mean', 'count']).reset_index()
-                                mean_df.columns = [standard_col, f"Average", f"Count"]
+                                # Use explicit series in groupby to avoid collision
+                                mean_df = working_df.groupby(standard_col)[col].agg(['mean', 'count']).reset_index()
+                                mean_df.columns = [standard_col, "Average", "Count"]
                                 # Sort Table by Count Descending (using group_order)
                                 mean_df['__sort__'] = pd.Categorical(mean_df[standard_col], categories=group_order, ordered=True)
                                 mean_df = mean_df.sort_values('__sort__').drop('__sort__', axis=1)
