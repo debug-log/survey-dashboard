@@ -108,12 +108,20 @@ def infer_column_types(df):
     types = {}
     
     for col in df.columns:
-        # 1. ID Check (Name contains ID and unique)
-        if ('id' in col.lower() or '아이디' in col) and df[col].nunique() == len(df):
-            types[col] = '고유 ID'
+        valid_rows = df[col].dropna()
+        n_unique = valid_rows.nunique()
+        n_total = len(valid_rows) if len(valid_rows) > 0 else 0
+        
+        # 0. Numeric Check First (Strict)
+        if pd.api.types.is_numeric_dtype(df[col]):
+            # If it's numeric but name suggests ID and is unique...
+            if ('id' in col.lower() or '아이디' in col) and n_unique == len(df):
+                 types[col] = '고유 ID'
+            else:
+                 types[col] = '숫자형'
             continue
             
-        # 2. Date Check
+        # 1. Date Check
         # Keywords: at, date, time, 일시, 날짜
         if pd.api.types.is_datetime64_any_dtype(df[col]):
             types[col] = '날짜형'
@@ -122,54 +130,65 @@ def infer_column_types(df):
         date_keywords = ['at', 'date', 'time', '일시', '날짜']
         if any(k in col.lower() for k in date_keywords):
              try:
-                 # Try strict parsing on sample
-                 pd.to_datetime(df[col].dropna().iloc[:50], errors='raise')
+                 # Try strict parsing
+                 pd.to_datetime(valid_rows.iloc[:50], errors='raise')
                  types[col] = '날짜형'
                  continue
              except:
                  pass
         
-        # 3. Boolean Check
+        # 2. Boolean Check
         if pd.api.types.is_bool_dtype(df[col]):
             types[col] = 'Boolean'
             continue
-        
-        # 4. Numeric Check
-        if pd.api.types.is_numeric_dtype(df[col]):
-            types[col] = '숫자형'
-            continue
-
+            
         # String Logic
         if pd.api.types.is_object_dtype(df[col]):
-            valid_rows = df[col].dropna().astype(str)
-            avg_len = valid_rows.str.len().mean() if len(valid_rows) > 0 else 0
+            valid_rows_str = valid_rows.astype(str)
+            avg_len = valid_rows_str.str.len().mean() if len(valid_rows_str) > 0 else 0
             
-            # 5. Multi-Choice (Comma Separated) vs Open-Ended
-            # Heuristic: Explode by comma -> Check unique token count
-            if valid_rows.str.contains(',').any():
-                # Get all tokens
-                all_tokens = valid_rows.str.split(',').explode().str.strip()
-                unique_tokens = all_tokens.nunique()
-                total_rows = len(valid_rows)
+            # 3. ID vs Open-Ended Distinction (High Cardinality)
+            is_unique_or_high_cardinality = n_unique > (len(df) * 0.9)
+            
+            if is_unique_or_high_cardinality:
+                # Is it an ID or just unique text?
                 
-                # If unique tokens are relatively small (e.g. < 50) relative to data size, it's likely fixed options
-                # However, if it's a long text (Open-ended) with commas, unique tokens will be huge (sentences)
-                if unique_tokens < 50 and avg_len < 100:
+                # A. Keyword Check
+                if 'id' in col.lower() or '아이디' in col or 'code' in col.lower():
+                    types[col] = '고유 ID'
+                    continue
+                
+                # B. Length & Structure Check
+                # IDs are usually short (< 20 chars) and have few spaces
+                has_many_spaces = valid_rows_str.str.count(' ').mean() > 2
+                if avg_len < 20 and not has_many_spaces:
+                    types[col] = '고유 ID'
+                    continue
+                else:
+                    # Long or sentence-like -> Open-Ended
+                    types[col] = '주관식 (Open-ended)'
+                    continue
+            
+            # 4. Multi-Choice (Comma Separated) vs Open-Ended
+            if valid_rows_str.str.contains(',').any():
+                # Get all tokens
+                all_tokens = valid_rows_str.str.split(',').explode().str.strip()
+                unique_tokens = all_tokens.nunique()
+                
+                # If vocabulary is small relative to rows, it's multi-choice
+                if unique_tokens < 100 and avg_len < 100:
                     types[col] = '복수응답 (Comma)'
                     continue
 
-            # 6. Open-Ended (Subjective)
-            # Heuristic: High cardinality + Long average length
-            if avg_len > 25: 
+            # 5. Open-Ended Check (Remaining)
+            if avg_len > 30: 
                 types[col] = '주관식 (Open-ended)'
                 continue
                 
-            # 7. Categorical (+ Other)
-            # If low cardinality relative to row count
-            if df[col].nunique() < len(df) * 0.5:
+            # 6. Categorical Check
+            if n_unique < len(df) * 0.5:
                 types[col] = '범주형'
             else:
-                # Fallback
-                types[col] = '주관식 (Short)'
+                types[col] = '주관식 (Short)' # Fallback for semi-unique short text
     
     return types
