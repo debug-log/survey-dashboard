@@ -46,6 +46,8 @@ def main():
     df = clean_column_names(df)
     # Ensure all columns are unique (handle potential duplicates from cleaning or CSV)
     df = df.loc[:, ~df.columns.duplicated()]
+    # Final robust index reset to prevent 'Item wrong length' alignment errors
+    df = df.reset_index(drop=True)
     
     # 1. Infer Types
     col_types = infer_column_types(df)
@@ -284,15 +286,19 @@ def main():
                                 sorted_cols = sorted(crosstab.columns)
                                 crosstab = crosstab[sorted_cols]
                                 
-                                # Show Mean & Count comparison table
-                                # Use explicit series in groupby to avoid collision
+                                # --- NUMERIC TABLE WITH INTERNAL ALIASES (Collision Proof) ---
                                 mean_df = working_df.groupby(standard_col)[col].agg(['mean', 'count']).reset_index()
-                                mean_df.columns = [standard_col, "Average", "Count"]
-                                # Sort Table by Count Descending (using group_order)
-                                mean_df['__sort__'] = pd.Categorical(mean_df[standard_col], categories=group_order, ordered=True)
-                                mean_df = mean_df.sort_values('__sort__').drop('__sort__', axis=1)
+                                # Force unique internal names to prevent collisions with user columns like "Average"
+                                mean_df.columns = ['__GRP_KEY__', '__AVG_VAL__', '__CNT_VAL__']
                                 
-                                st.dataframe(mean_df.style.format({"Average": "{:.2f}"}), hide_index=True)
+                                # Sort logic using internal safe name
+                                mean_df['__sort_idx__'] = pd.Categorical(mean_df['__GRP_KEY__'], categories=group_order, ordered=True)
+                                sorted_mean_df = mean_df.sort_values('__sort_idx__').drop('__sort_idx__', axis=1)
+                                
+                                # Display with final labels
+                                display_df = sorted_mean_df.copy()
+                                display_df.columns = [standard_col, "Average", "Count"]
+                                st.dataframe(display_df.style.format({"Average": "{:.2f}"}), hide_index=True)
 
                             elif 'Boolean' in ctype:
                                 # Sort Columns by Label Descending (True, False)
@@ -317,17 +323,15 @@ def main():
                             melted = vis_df.melt(id_vars=safe_group_col, var_name='Response', value_name='Proportion')
                             
                             import altair as alt
-
-                            # Define Color Schema
+                            
+                            # --- COLOR ENCODING (Restore Gradient) ---
                             if '숫자' in ctype:
                                 # Enforce 1-5 Gradient Scale (Red -> Blue)
-                                # 1 (Red), 2 (Light Red), 3 (Gray), 4 (Light Blue), 5 (Blue)
                                 domain = ['1', '2', '3', '4', '5']
                                 color_range = ['#EF4444', '#FCA5A5', '#E5E7EB', '#93C5FD', '#2563EB']
                                 color_scale = alt.Scale(domain=domain, range=color_range)
                                 color_encoding = alt.Color('Response', legend=None, scale=color_scale)
                             else:
-                                # Default categorical colors, no legend
                                 color_encoding = alt.Color('Response', legend=None)
                             
                             chart = alt.Chart(melted).mark_bar().encode(
@@ -344,7 +348,10 @@ def main():
                             st.altair_chart(chart, use_container_width=True)
                             
                         except Exception as e:
-                            st.warning(f"Could not analyze {col}: {e}")
+                            import traceback
+                            st.warning(f"Analysis failed for **{col}**")
+                            with st.expander("Show Detailed Error (Debugging)"):
+                                st.code(traceback.format_exc())
 
 if __name__ == "__main__":
     main()
