@@ -135,7 +135,7 @@ def main():
                 cross_candidates.append(c)
                 
             standard_col = st.selectbox(
-                "교차 변수 (Cross Variable)", 
+                "그룹 변수 (Group Variable)", 
                 options=["None"] + cross_candidates,
                 index=0
             )
