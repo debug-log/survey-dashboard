@@ -16,8 +16,15 @@ def run_bivariate_analysis(standard_col, col, ctype, filtered_df):
         if hasattr(t_data, 'ndim') and t_data.ndim > 1: t_data = t_data.iloc[:, 0]
 
         # 2. Data Preparation
-        if '복수' in ctype or 'Multi-Choice' in ctype or 'Comma' in ctype:
+        is_multi = any(x in ctype for x in ['복수', 'Multi-Choice', 'Comma'])
+        
+        if is_multi:
+            # Multi-Choice: Calculate base sizes (respondents per group) before exploding
             sub_df = pd.DataFrame({'__G__': s_data, '__T__': t_data}).dropna().copy().reset_index(drop=True)
+            # Ensure group labels are strings for alignment
+            sub_df['__G__'] = sub_df['__G__'].astype(str)
+            group_base_counts = sub_df['__G__'].value_counts()
+            
             sub_df['__split_val'] = sub_df['__T__'].astype(str).str.split(',')
             exploded = sub_df.explode('__split_val')
             exploded = exploded.reset_index(drop=True)
@@ -48,15 +55,21 @@ def run_bivariate_analysis(standard_col, col, ctype, filtered_df):
             t_order = [str(x) for x in crosstab.sum(axis=0).sort_values(ascending=False).index.tolist()]
 
         # 4. Prepare Summary Table (Transposed: Groups as Rows)
-        if '복수' in ctype or 'Multi-Choice' in ctype or 'Comma' in ctype:
+        if is_multi:
             ct_counts = pd.crosstab(exploded['__G__'], exploded['__split_val'])
-            ct_perc = pd.crosstab(exploded['__G__'], exploded['__split_val'], normalize='index')
+            # PERCENTAGE REFINEMENT: In Multi-choice, percentage is (Count / Total Respondents in Group)
+            # This allows row totals to exceed 100%.
+            ct_counts.index = ct_counts.index.astype(str)
+            ct_counts.columns = ct_counts.columns.astype(str)
+            ct_perc = ct_counts.div(group_base_counts, axis=0)
         else:
             ct_counts = pd.crosstab(s_data, t_data)
             ct_perc = pd.crosstab(s_data, t_data, normalize='index')
 
         ct_counts.columns = ct_counts.columns.astype(str)
         ct_perc.columns = ct_perc.columns.astype(str)
+        ct_counts.index = ct_counts.index.astype(str)
+        ct_perc.index = ct_perc.index.astype(str)
 
         ct_counts = ct_counts.reindex(index=group_order, columns=t_order).fillna(0).astype(int)
         ct_perc = ct_perc.reindex(index=group_order, columns=t_order).fillna(0)
@@ -70,9 +83,10 @@ def run_bivariate_analysis(standard_col, col, ctype, filtered_df):
 
         if '숫자' in ctype:
             means = working_df.groupby(standard_col)[col].mean()
+            # Ensure index match via string cast
+            means.index = means.index.astype(str)
             display_table['Average'] = means.reindex(group_order).map(lambda x: f"{x:.2f}" if pd.notnull(x) else "-")
 
-        display_table.index = display_table.index.astype(str)
         display_table = display_table.reset_index().rename(columns={'index': 'Group'})
 
         st.write(f"**Summary Table**: {col}")
@@ -85,6 +99,10 @@ def run_bivariate_analysis(standard_col, col, ctype, filtered_df):
         st.dataframe(display_table, use_container_width=True, hide_index=True, column_config=col_config)
 
         # 5. Visualize (100% Stacked Bar)
+        # Skip charts for Multi-choice as requested
+        if is_multi:
+            return
+
         # Always use t_order for consistency between table and chart columns
         vis_df = crosstab.reindex(index=group_order, columns=t_order).reset_index()
         
