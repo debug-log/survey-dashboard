@@ -262,6 +262,9 @@ def main():
                             else:
                                 crosstab = pd.crosstab(filtered_df[standard_col], filtered_df[col], normalize='index')
 
+                            # Global Sort Order: Sort Groups by Total Count Descending (Popularity)
+                            group_order = filtered_df[standard_col].value_counts().index.tolist()
+
                             # Sorting Columns (Target Categories)
                             if '숫자' in ctype:
                                 # Sort Columns by Label Ascending (1, 2, 3...) for Red->Blue/Left->Right flow
@@ -271,6 +274,10 @@ def main():
                                 # Show Mean & Count comparison table
                                 mean_df = filtered_df.groupby(standard_col)[col].agg(['mean', 'count']).reset_index()
                                 mean_df.columns = [standard_col, f"Average", f"Count"]
+                                # Sort Table by Count Descending (using group_order)
+                                mean_df['__sort__'] = pd.Categorical(mean_df[standard_col], categories=group_order, ordered=True)
+                                mean_df = mean_df.sort_values('__sort__').drop('__sort__', axis=1)
+                                
                                 st.dataframe(mean_df.style.format({"Average": "{:.2f}"}), hide_index=True)
 
                             elif 'Boolean' in ctype:
@@ -311,7 +318,7 @@ def main():
                             
                             chart = alt.Chart(melted).mark_bar().encode(
                                 x=alt.X('Proportion', stack='normalize', axis=alt.Axis(format='%', title='Percentage')),
-                                y=alt.Y(safe_group_col, title=None, sort=None), 
+                                y=alt.Y(safe_group_col, title=None, sort=group_order), 
                                 color=color_encoding,
                                 tooltip=[
                                     alt.Tooltip(safe_group_col, title='Group'),
