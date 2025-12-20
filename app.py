@@ -151,12 +151,12 @@ if uploaded_file is not None:
                                 if '숫자' in ctype:
                                     mean_val = filtered_df[col].mean()
                                     st.markdown(f"**Average**: `{mean_val:.2f}`")
-                                    st.bar_chart(filtered_df[col].value_counts().sort_index())
+                                    st.bar_chart(filtered_df[col].value_counts().sort_index(), horizontal=True)
                                     
                                 # Rule 4: Multi-Choice Comma (Split + Bar)
                                 elif '복수' in ctype or 'Comma' in ctype:
                                     counts = get_multi_choice_exploded_counts(filtered_df[col])
-                                    st.bar_chart(counts)
+                                    st.bar_chart(counts, horizontal=True)
                                     
                                 # Rule 5: Boolean (Horizontal Bar)
                                 elif 'Boolean' in ctype:
@@ -178,7 +178,7 @@ if uploaded_file is not None:
                                 # Rule 3: Categorical (Bar) - Default Fallback
                                 else:
                                     counts = filtered_df[col].value_counts()
-                                    st.bar_chart(counts)
+                                    st.bar_chart(counts, horizontal=True)
                                     
                             except Exception as e:
                                 st.warning(f"Could not visualize {col}: {e}")
