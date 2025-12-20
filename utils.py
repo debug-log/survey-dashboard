@@ -103,7 +103,7 @@ def infer_column_types(df):
     """
     Infers semantic types for each column.
     Returns a dictionary: {col_name: type_string}
-    Types: 'id', 'date', 'boolean', 'multi_choice', 'numeric', 'open_ended', 'categorical', 'categorical_other'
+    Types: 'id', 'date', 'boolean', 'multi_choice', 'numeric', 'open_ended', 'categorical'
     """
     types = {}
     
@@ -114,13 +114,16 @@ def infer_column_types(df):
             continue
             
         # 2. Date Check
+        # Keywords: at, date, time, 일시, 날짜
         if pd.api.types.is_datetime64_any_dtype(df[col]):
             types[col] = '날짜형'
             continue
-        # Try to parse string dates if suspicious
-        if 'time' in col.lower() or 'date' in col.lower() or '일시' in col:
+            
+        date_keywords = ['at', 'date', 'time', '일시', '날짜']
+        if any(k in col.lower() for k in date_keywords):
              try:
-                 pd.to_datetime(df[col].dropna().iloc[:10], errors='raise')
+                 # Try strict parsing on sample
+                 pd.to_datetime(df[col].dropna().iloc[:50], errors='raise')
                  types[col] = '날짜형'
                  continue
              except:
@@ -138,28 +141,32 @@ def infer_column_types(df):
 
         # String Logic
         if pd.api.types.is_object_dtype(df[col]):
-            valid_rows = df[col].dropna()
+            valid_rows = df[col].dropna().astype(str)
+            avg_len = valid_rows.str.len().mean() if len(valid_rows) > 0 else 0
             
-            # 5. Multi-Choice (Comma Separated)
-            # Heuristic: Contains comma, average length is not too long (to strict out comments)
+            # 5. Multi-Choice (Comma Separated) vs Open-Ended
+            # Heuristic: Explode by comma -> Check unique token count
             if valid_rows.str.contains(',').any():
-                comma_ratio = valid_rows.str.contains(',').sum() / len(valid_rows)
-                avg_len = valid_rows.str.len().mean()
-                if comma_ratio > 0.1 and avg_len < 100: # Not a long text
+                # Get all tokens
+                all_tokens = valid_rows.str.split(',').explode().str.strip()
+                unique_tokens = all_tokens.nunique()
+                total_rows = len(valid_rows)
+                
+                # If unique tokens are relatively small (e.g. < 50) relative to data size, it's likely fixed options
+                # However, if it's a long text (Open-ended) with commas, unique tokens will be huge (sentences)
+                if unique_tokens < 50 and avg_len < 100:
                     types[col] = '복수응답 (Comma)'
                     continue
 
             # 6. Open-Ended (Subjective)
             # Heuristic: High cardinality + Long average length
-            avg_len = valid_rows.str.len().mean()
-            if avg_len > 25: # Arbitrary threshold for "Long Text"
+            if avg_len > 25: 
                 types[col] = '주관식 (Open-ended)'
                 continue
                 
             # 7. Categorical (+ Other)
             # If low cardinality relative to row count
             if df[col].nunique() < len(df) * 0.5:
-                # Check for "Other" / "기타" patterns? (Advanced)
                 types[col] = '범주형'
             else:
                 # Fallback
