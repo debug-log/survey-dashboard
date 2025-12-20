@@ -145,13 +145,24 @@ if uploaded_file is not None:
                         if 'ID' in ctype or '날짜' in ctype:
                             continue
                             
-                        with st.expander(f"📊 {col}", expanded=True):
+                        with st.expander(f"{col}", expanded=True):
                             try:
                                 # Rule 2: Numeric (Bar + Mean)
                                 if '숫자' in ctype:
                                     mean_val = filtered_df[col].mean()
                                     st.markdown(f"**Average**: `{mean_val:.2f}`")
-                                    st.bar_chart(filtered_df[col].value_counts().sort_index(), horizontal=True)
+                                    
+                                    # Value Counts
+                                    counts = filtered_df[col].value_counts().sort_index()
+                                    
+                                    # Fill Missing Likert Values (if range is small, e.g. 1-5, 1-7, 0-10)
+                                    _min, _max = filtered_df[col].min(), filtered_df[col].max()
+                                    if (_max - _min) < 12 and (_max - _min) > 0:
+                                        # Assume integer scale
+                                        full_index = range(int(_min), int(_max) + 1)
+                                        counts = counts.reindex(full_index, fill_value=0)
+                                    
+                                    st.bar_chart(counts, horizontal=True)
                                     
                                 # Rule 4: Multi-Choice Comma (Split + Bar)
                                 elif '복수' in ctype or 'Comma' in ctype:
@@ -219,7 +230,7 @@ with st.sidebar:
     st.markdown(
         f"""
         <div style="background-color: #f1f5f9; padding: 10px; border-radius: 6px; text-align: center; font-size: 0.75rem; color: #4b5563; border: 1px solid #e5e7eb;">
-            📊 <b>Visitor Analytics</b><br>
+            <b>Visitor Analytics</b><br>
             <span style="font-size: 0.85rem;">Today: <b style="color: #2563EB;">{today_count}</b> &nbsp;|&nbsp; Total: <b>{total_count}</b></span>
         </div>
         """,
