@@ -98,7 +98,7 @@ if uploaded_file is not None:
         # TAB 1: Data Preview
         with tab_preview:
             st.subheader("데이터 미리보기 (상위 50행)")
-            st.table(df.head(50))
+            st.dataframe(df.head(50), use_container_width=True)
         
         # TAB 2: Report
         with tab_report:
