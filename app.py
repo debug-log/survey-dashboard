@@ -251,11 +251,15 @@ def main():
                             # Multi-Choice Handling
                             if '복수' in ctype or 'Comma' in ctype:
                                 # Explode Target, preserve Standard Col (index)
-                                exploded = filtered_df[[standard_col, col]].dropna()
-                                exploded = exploded.assign(temp_col=exploded[col].astype(str).str.split(',')).explode('temp_col')
-                                exploded['temp_col'] = exploded['temp_col'].str.strip()
+                                # Safe explicit construction
+                                sub_df = filtered_df[[standard_col, col]].dropna().copy()
+                                sub_df['__split_val'] = sub_df[col].astype(str).str.split(',')
                                 
-                                crosstab = pd.crosstab(exploded[standard_col], exploded['temp_col'])
+                                exploded = sub_df.explode('__split_val')
+                                exploded['__split_val'] = exploded['__split_val'].str.strip()
+                                
+                                # Crosstab: Index=Group, Col=Option
+                                crosstab = pd.crosstab(exploded[standard_col], exploded['__split_val'])
                             else:
                                 crosstab = pd.crosstab(filtered_df[standard_col], filtered_df[col])
 
