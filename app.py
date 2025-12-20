@@ -44,6 +44,8 @@ def main():
     
     # Clean Column Names (NBSP Fix)
     df = clean_column_names(df)
+    # Ensure all columns are unique (handle potential duplicates from cleaning or CSV)
+    df = df.loc[:, ~df.columns.duplicated()]
     
     # 1. Infer Types
     col_types = infer_column_types(df)
@@ -251,19 +253,28 @@ def main():
                             # Multi-Choice Handling
                             if '복수' in ctype or 'Multi-Choice' in ctype or 'Comma' in ctype:
                                 # Explode Target, preserve Standard Col (index)
-                                # Safe explicit construction with Index Reset to prevent 'Item wrong length' alignment errors
-                                sub_df = filtered_df[[standard_col, col]].dropna().copy().reset_index(drop=True)
-                                # Explicit assignment
+                                # Robust Selection: Take first column if duplicated
+                                s_data = filtered_df[standard_col]
+                                t_data = filtered_df[col]
+                                if isinstance(s_data, pd.DataFrame): s_data = s_data.iloc[:, 0]
+                                if isinstance(t_data, pd.DataFrame): t_data = t_data.iloc[:, 0]
+                                
+                                sub_df = pd.DataFrame({standard_col: s_data, col: t_data}).dropna().copy().reset_index(drop=True)
                                 sub_df['__split_val'] = sub_df[col].astype(str).str.split(',')
                                 
                                 exploded = sub_df.explode('__split_val')
-                                # Reset index after explode to ensure unique index for subsequent assignments
                                 exploded = exploded.reset_index(drop=True)
                                 exploded['__split_val'] = exploded['__split_val'].str.strip()
                                 
                                 crosstab = pd.crosstab(exploded[standard_col], exploded['__split_val'], normalize='index')
                             else:
-                                crosstab = pd.crosstab(filtered_df[standard_col], filtered_df[col], normalize='index')
+                                # Robust Selection for Standard and Target
+                                s_data = filtered_df[standard_col]
+                                t_data = filtered_df[col]
+                                if isinstance(s_data, pd.DataFrame): s_data = s_data.iloc[:, 0]
+                                if isinstance(t_data, pd.DataFrame): t_data = t_data.iloc[:, 0]
+                                
+                                crosstab = pd.crosstab(s_data, t_data, normalize='index')
 
                             # Global Sort Order: Sort Groups by Total Count Descending (Popularity)
                             group_order = filtered_df[standard_col].value_counts().index.tolist()
