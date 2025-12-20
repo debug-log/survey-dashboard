@@ -1,28 +1,39 @@
 import streamlit as st
 import pandas as pd
 from utils import load_data, filter_dataframe
+from analytics import track_visitor, get_visitor_stats
 
 # Page Config
 st.set_page_config(
-    page_title="설문조사 데이터 분석 대시보드",
+    page_title="SurveyAnalytics",
     page_icon="📊",
     layout="wide",
     initial_sidebar_state="expanded"
 )
 
+# --- Analytics Tracking ---
+track_visitor()
+today_count, total_count = get_visitor_stats()
+
 # Title
-st.title("📊 설문조사 데이터 분석 대시보드")
+st.title("📊 SurveyAnalytics")
 
 # Custom CSS for "Premium" Card Look and Right Panel
 st.markdown("""
 <style>
+    /* Global Text Color */
+    .stApp {
+        color: #111827;
+        background-color: #F9FAFB;
+    }
+
     /* Styling for Sidebar "Cards" */
     div[data-testid="stSidebar"] div[data-testid="stInfo"] {
-        background-color: #ffffff;
+        background-color: #FFFFFF;
         border: 1px solid #e0e0e0;
         border-radius: 6px;
         box-shadow: 0 2px 4px rgba(0,0,0,0.05);
-        color: #1f1f1f;
+        color: #111827;
         padding: 0.5rem;
         transition: transform 0.2s;
         font-size: 0.85rem;
@@ -37,7 +48,7 @@ st.markdown("""
     div[data-testid="stSidebar"] div[data-testid="stInfo"]:hover {
         transform: translateY(-1px);
         box-shadow: 0 4px 8px rgba(0,0,0,0.1);
-        border-color: #d0d0d0;
+        border-color: #2563EB; /* Primary Blue on Hover */
     }
     
     /* Clean up the main header */
@@ -60,13 +71,24 @@ st.markdown("""
 
     /* Right Panel (Filters) - Fixed, No Scroll */
     div[data-testid="stHorizontalBlock"]:nth-of-type(2) > div[data-testid="column"]:nth-of-type(2) {
-        background-color: #f9f9f9;
+        background-color: #FFFFFF; /* Card Background */
         border-left: 1px solid #e0e0e0;
         padding: 1.5rem;
         border-radius: 10px 0 0 10px;
         
         height: calc(100vh - 100px);
         overflow-y: hidden; /* Explicitly disable scrolling */
+    }
+
+    /* Buttons - Primary Color */
+    div.stButton > button {
+        background-color: #2563EB;
+        color: white;
+        border: none;
+    }
+    div.stButton > button:hover {
+        background-color: #4F46E5; /* Secondary Violet on Hover */
+        color: white;
     }
 </style>
 """, unsafe_allow_html=True)
@@ -77,6 +99,14 @@ st.markdown("---")
 with st.sidebar:
     st.header("📂 데이터 업로드")
     uploaded_file = st.file_uploader("CSV 파일을 업로드해주세요", type=["csv"])
+    
+    st.markdown("---")
+    
+    # Visitor Stats
+    st.caption("방문자 현황")
+    c1, c2 = st.columns(2)
+    c1.metric("Today", today_count)
+    c2.metric("Total", total_count)
     
     st.markdown("---")
     st.header("변수 리스트")
