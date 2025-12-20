@@ -123,21 +123,45 @@ def main():
             filtered_df = filter_dataframe(df, force_show=True)
             
             st.markdown("---")
-            st.markdown("### Analysis Settings")
+            st.markdown("### 교차분석")
             
             # Filter options for Cross Analysis (Standard Variable)
             # Allowed: Categorical, Boolean, Numeric
             # Blocked: ID, Date, Text
+            
+            # 1. Define Priority & Short Codes
+            type_priority = {
+                "범주형": 0, "복수": 0,  # CAT first
+                "숫자": 1,             # NUM second
+                "Boolean": 2           # BOOL third
+            }
+            
+            def get_short_code(ctype_str):
+                if "범주형" in ctype_str: return "CAT"
+                if "복수" in ctype_str: return "MULTI"
+                if "숫자" in ctype_str: return "NUM"
+                if "Boolean" in ctype_str: return "BOOL"
+                return "Unknown"
+
+            # 2. Filter & Sort Candidates
             cross_candidates = []
             for c, t in col_types.items():
+                # Exclude ID, Date, Text
                 if any(x in t for x in ['ID', '날짜', '주관식', 'Short']):
                     continue
                 cross_candidates.append(c)
+            
+            # Sort by Priority then Name
+            cross_candidates.sort(key=lambda x: (
+                type_priority.get(col_types[x].split()[0], 99), # Sort by Type
+                x # Then by Name
+            ))
                 
             standard_col = st.selectbox(
                 "그룹 변수 (Group Variable)", 
                 options=["None"] + cross_candidates,
-                index=0
+                index=0,
+                format_func=lambda x: "None" if x == "None" else f"{x} [{get_short_code(col_types[x])}]"
             )
 
         with col_main:
