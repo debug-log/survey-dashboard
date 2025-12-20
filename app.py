@@ -1,4 +1,3 @@
-```python
 import streamlit as st
 import pandas as pd
 from utils import load_data, filter_dataframe, normalize_boolean, infer_column_types, clean_column_names, get_multi_choice_exploded_counts, plot_chart
