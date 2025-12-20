@@ -190,9 +190,8 @@ def main():
 
                     with st.expander(f"{col}  (by {standard_col})", expanded=True):
                         try:
-                            # Rule 6: Open-Ended Text (Table) - Show subset
-                            if ('주관식' in ctype and 'Open-ended' in ctype) or ('Short' in ctype):
-                                st.dataframe(filtered_df[[standard_col, col]].dropna(), use_container_width=True)
+                            # Rule 6: Open-Ended Text (Skip in Cross-Tab)
+                            if ('주관식' in ctype) or ('Short' in ctype):
                                 continue
 
                             # For Visualizations, prepare Cross-Tab
