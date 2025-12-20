@@ -136,18 +136,18 @@ def main():
                 "Boolean": 2           # BOOL third
             }
             
-            def get_short_code(ctype_str):
-                if "범주형" in ctype_str: return "CAT"
-                if "복수" in ctype_str: return "MULTI"
-                if "숫자" in ctype_str: return "NUM"
-                if "Boolean" in ctype_str: return "BOOL"
-                return "Unknown"
+            def get_type_emoji(ctype_str):
+                if "범주형" in ctype_str: return "🗂️"
+                if "복수" in ctype_str: return "☑️"
+                if "숫자" in ctype_str: return "🔢"
+                if "Boolean" in ctype_str: return "🔘"
+                return "❓"
 
             # 2. Filter & Sort Candidates
             cross_candidates = []
             for c, t in col_types.items():
-                # Exclude ID, Date, Text
-                if any(x in t for x in ['ID', '날짜', '주관식', 'Short']):
+                # Exclude ID, Date, Text, Multi-choice
+                if any(x in t for x in ['ID', '날짜', '주관식', 'Short', '복수']):
                     continue
                 cross_candidates.append(c)
             
@@ -161,7 +161,7 @@ def main():
                 "그룹 변수 (Group Variable)", 
                 options=["None"] + cross_candidates,
                 index=0,
-                format_func=lambda x: "None" if x == "None" else f"{x} [{get_short_code(col_types[x])}]"
+                format_func=lambda x: "None" if x == "None" else f"{get_type_emoji(col_types[x])}  {x}"
             )
 
         with col_main:
