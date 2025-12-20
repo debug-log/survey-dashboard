@@ -182,16 +182,17 @@ def infer_column_types(df):
             avg_len = valid_rows_str.str.len().mean() if len(valid_rows_str) > 0 else 0
             
             # 3. ID Check (Strict)
-            # Rule: Unique, No Missing, Alphanumeric only
-            is_unique = (n_unique == len(df))
+            # Rule: Unique (or High Cardinality), No Missing, Alphanumeric only
+            # Ref: User said ID might not be unique.
+            is_high_cardinality = (n_unique > len(df) * 0.9)
             no_missing = (df[col].isnull().sum() == 0)
             
-            if is_unique and no_missing:
+            if is_high_cardinality and no_missing:
                 # Check if strictly alphanumeric
                 is_alphanumeric = valid_rows_str.str.match(r'^[a-zA-Z0-9]+$').all()
                 
                 if is_alphanumeric:
-                     # It's unique, no missing, and alphanumeric -> High confidence ID
+                     # It's high cardinality, no missing, and alphanumeric -> High confidence ID
                      types[col] = '고유 ID'
                      continue
                 
