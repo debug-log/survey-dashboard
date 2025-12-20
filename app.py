@@ -328,9 +328,19 @@ def main():
                                 mean_row = means.reindex(group_order).map(lambda x: f"{x:.2f}" if pd.notnull(x) else "-")
                                 display_table.loc['Average'] = mean_row
 
+                            # UI Refinement: Cast index to string to prevent Boolean-Checkbox rendering
+                            display_table.index = display_table.index.astype(str)
+                            # Reset index to allow width control via column_config
+                            display_table = display_table.reset_index().rename(columns={display_table.index.name if display_table.index.name else 'index': 'Category'})
+
                             # Display Table
-                            st.write("**Summary Table**")
-                            st.dataframe(display_table, use_container_width=True)
+                            st.write(f"**Summary Table**: {col}")
+                            st.dataframe(
+                                display_table, 
+                                use_container_width=True, 
+                                hide_index=True,
+                                column_config={"Category": st.column_config.TextColumn("Category", width="small")}
+                            )
 
                             # Sorting for Chart Columns (Target Categories) remains as before
                             if '숫자' in ctype:
