@@ -157,12 +157,14 @@ if uploaded_file is not None:
                                     
                                     # Fill Missing Likert Values (if range is small, e.g. 1-5, 1-7, 0-10)
                                     _min, _max = filtered_df[col].min(), filtered_df[col].max()
-                                    if (_max - _min) < 12 and (_max - _min) > 0:
+                                    if (_max - _min) < 12:
                                         # Assume integer scale
                                         full_index = range(int(_min), int(_max) + 1)
                                         counts = counts.reindex(full_index, fill_value=0)
                                     
-                                    st.bar_chart(counts, horizontal=True)
+                                    # Explicitly frame for Streamlit to avoid 'undefined' labels
+                                    chart_df = pd.DataFrame({'val': counts.index, 'count': counts.values})
+                                    st.bar_chart(chart_df.set_index('val'), horizontal=True)
                                     
                                 # Rule 4: Multi-Choice Comma (Split + Bar)
                                 elif '복수' in ctype or 'Comma' in ctype:
