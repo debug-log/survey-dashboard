@@ -4,6 +4,7 @@ from utils import load_data, filter_dataframe, normalize_boolean, infer_column_t
 from analytics import track_visitor, get_visitor_stats
 from visuals import render_univariate_visual
 from analysis import run_bivariate_analysis
+from _version import __version__ # Version import
 
 # Page Config
 st.set_page_config(page_title="SurveyAnalytics", layout="wide", page_icon="📊")
@@ -16,6 +17,7 @@ with open("style.css") as f:
 def main():
     # Sidebar
     st.sidebar.title("SurveyAnalytics")
+
     
     # Load Data
     uploaded_file = st.sidebar.file_uploader("Upload CSV", type=["csv"])
@@ -31,6 +33,9 @@ def main():
             <div style="background-color: #f1f5f9; padding: 10px; border-radius: 6px; text-align: center; font-size: 0.75rem; color: #4b5563; border: 1px solid #e5e7eb;">
                 <b>Visitor Analytics</b><br>
                 <span style="font-size: 0.85rem;">Today: <b style="color: #2563EB;">{stats['today']}</b> &nbsp;|&nbsp; Total: <b>{stats['total']}</b></span>
+            </div>
+            <div style="text-align: right; font-size: 0.8rem; color: #9ca3af; margin-top: 5px;">
+                v{__version__}
             </div>
             """,
             unsafe_allow_html=True
@@ -106,6 +111,9 @@ def main():
         <div style="background-color: #f1f5f9; padding: 10px; border-radius: 6px; text-align: center; font-size: 0.75rem; color: #4b5563; border: 1px solid #e5e7eb;">
             <b>Visitor Analytics</b><br>
             <span style="font-size: 0.85rem;">Today: <b style="color: #2563EB;">{stats['today']}</b> &nbsp;|&nbsp; Total: <b>{stats['total']}</b></span>
+        </div>
+        <div style="text-align: right; font-size: 0.8rem; color: #9ca3af; margin-top: 5px;">
+            v{__version__}
         </div>
         """,
         unsafe_allow_html=True
